@@ -1282,7 +1282,8 @@ function showTerms(){const sh=sheetBox("📋 অ্যাডমিন নির�
 snapAll();$("#hbStar").onclick=openAdmin;
 if(location.hash==="#admin")openAdmin();
 window.addEventListener("hashchange",()=>{if(location.hash==="#admin")openAdmin()});
-async function tryUnlock(){const m=await checkPass($("#apass").value);
+let unlocking=false;
+async function tryUnlock(){if(unlocking)return;unlocking=true;const u=$("#unlock"),old=u.innerHTML;u.disabled=true;u.textContent="লগইন হচ্ছে…";let m;try{m=await checkPass($("#apass").value)}finally{unlocking=false;u.disabled=false;u.innerHTML=old}
   if(!m){authed=true;$("#apass").value="";$("#apass").type="password";$("#slash").classList.add("hide");$("#lockMsg").textContent="";view("db");render();dueNotice(false)}
   else{$("#lockMsg").textContent=m;const i=$("#apass");i.classList.add("err");setTimeout(()=>i.classList.remove("err"),400)}}
 $("#eye").onclick=()=>{const p=$("#apass"),s=p.type=="password";p.type=s?"text":"password";$("#slash").classList.toggle("hide",!s);$("#eye").style.color=s?"var(--accent)":"var(--sub)";p.focus()};
@@ -2130,7 +2131,8 @@ window.cloudReg=async r=>{if((await getDoc(D("nums",r.num))).exists())throw"num"
 function stop(){subs.forEach(u=>u());subs=[];ready=false;CLOUD.clear();signOut(auth)}
 function load(){return new Promise((ok,no)=>{const got=new Set(),done=k=>{got.add(k);if(got.size<3||ready)return;ready=true;
   if(!localStorage.getItem("jersey_cloud")){localStorage.setItem("jersey_cloud","1")}
-  pushCfgIfNew();save();saveTx();ok()};
+  ok();setTimeout(()=>{try{pushCfgIfNew();save();saveTx()}catch(e){console.error(e);fail()}})};
+  setTimeout(()=>{if(!ready){subs.forEach(u=>u());subs=[];no({code:"slow"})}},20000);
  let first=true;
  subs.push(onSnapshot(collection(fs,"regs"),s=>{
   if(first){first=false;const have=new Set(s.docs.map(d=>d.id));if(localStorage.getItem("jersey_cloud"))DB=DB.filter(r=>have.has(r.id))}
@@ -2148,7 +2150,7 @@ const em=h("input","f");em.type="email";em.placeholder="অ্যাডমিন
 checkPass=async v=>{const email=(auth.currentUser&&auth.currentUser.email)||em.value.trim();
  try{const c=await signInWithEmailAndPassword(auth,email,v);if(c.user.uid!==ADMIN){await signOut(auth);return"এই অ্যাকাউন্ট অ্যাডমিন নয়"}
   localStorage.setItem("jersey_email",email);if(!ready)await load();return""}
- catch(e){return e.code==="auth/too-many-requests"?"অনেকবার ভুল হয়েছে, একটু পরে চেষ্টা করুন":e.code==="auth/network-request-failed"?"ইন্টারনেট সংযোগ নেই":"Email বা পাসওয়ার্ড ভুল"}};
+ catch(e){return e.code==="slow"||e.code==="unavailable"?"ডাটা লোড হয়নি, ইন্টারনেট দেখে আবার চাপুন":e.code==="permission-denied"?"ডাটা পড়ার অনুমতি নেই — Rules দেখুন":e.code==="auth/too-many-requests"?"অনেকবার ভুল হয়েছে, একটু পরে চেষ্টা করুন":e.code==="auth/network-request-failed"?"ইন্টারনেট সংযোগ নেই":"Email বা পাসওয়ার্ড ভুল"}};
 setInterval(()=>{if(!authed&&ready)stop()},1000);
 $("#chgPass").onclick=()=>{const v=$("#newPass").value;if(v.length<8){toast("কমপক্ষে ৮ অক্ষর দিন");return}askPass("পাসওয়ার্ড বদলাবেন?","আগের পাসওয়ার্ড লাগবে।",()=>updatePassword(auth.currentUser,v).then(()=>{$("#newPass").value="";toast("পাসওয়ার্ড বদলানো হয়েছে ✓")}).catch(()=>toast("বদলানো যায়নি")))};
 </script>
