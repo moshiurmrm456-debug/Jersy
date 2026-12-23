@@ -2101,25 +2101,26 @@ tab.appendChild(box);
 })();
 </script>
 <style>
-html body #lock .card{background:linear-gradient(135deg,transparent 0 62%,rgba(255,255,255,.07) 62%),linear-gradient(165deg,#0b1f4d,#123a8c 60%,#1556c4)!important;border:1.5px solid #d4a531!important;border-radius:28px!important;padding:30px 22px!important;margin-top:26px;box-shadow:0 0 0 5px rgba(212,165,49,.14),0 24px 60px rgba(8,24,66,.45)!important}
-html body #lock h2,html body #lock .lead{color:#fff!important;text-align:center!important;justify-content:center}html body #lock .lead{opacity:.75}
+html body #lock .card{background:#fff!important;border:2px solid #d4a531!important;border-radius:26px!important;padding:0 20px 20px!important;overflow:hidden;margin-top:18px;box-shadow:0 18px 44px rgba(12,42,110,.25)!important}
+html body #lock .lk{position:relative;margin:0 -20px 8px;padding:52px 20px 20px;text-align:center;border-bottom:5px solid #d4a531;background:repeating-linear-gradient(90deg,transparent 0 26px,rgba(255,255,255,.07) 26px 29px),linear-gradient(160deg,#0f2f78,#1f6fe5)}
+html body #lock .lk::before{content:"";position:absolute;top:-46px;left:50%;width:120px;height:74px;margin-left:-66px;background:#fff;border:6px solid #d4a531;border-radius:0 0 70px 70px}
+html body #lock .lki{display:block;width:auto;height:auto;font-size:0;background:none!important;box-shadow:none!important;margin:0;border:0!important;animation:none}html body #lock .lk h2{display:block!important;width:100%}
+html body #lock .lki::after{content:"01";font:400 76px/1 Anton,Impact,sans-serif;color:#ffd76a;text-shadow:3px 4px 0 rgba(0,0,0,.25);letter-spacing:3px}
+html body #lock h2,html body #lock .lead{color:#fff!important;text-align:center!important;margin:4px 0 0!important}
 html body #lock label{display:none}
-html body #lock .lki{width:74px;height:74px;margin:0 auto 14px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;background:linear-gradient(145deg,#ffe39a,#d4a531)!important;box-shadow:0 8px 24px rgba(212,165,49,.45)}
-html body #lock input{width:100%;box-sizing:border-box;margin-top:12px;height:54px;padding-left:48px!important;border-radius:16px!important;border:1px solid rgba(255,255,255,.22)!important;color:#fff!important;-webkit-text-fill-color:#fff;background:rgba(255,255,255,.09) 16px center/20px no-repeat!important}
-html body #lock input::placeholder{color:#b9c9ee;-webkit-text-fill-color:#b9c9ee}
-html body #lock input:focus{border-color:#ffd76a!important;outline:2px solid rgba(255,215,106,.35)}
-html body #lock input[type=email]{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffd76a' stroke-width='2'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4 4-6 8-6s8 2 8 6'/%3E%3C/svg%3E")!important}html body #lock #apass{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffd76a' stroke-width='2'%3E%3Crect x='4' y='10' width='16' height='11' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E")!important}
-html body #lock #eye{top:calc(50% + 6px)!important;color:#ffd76a!important}
-html body #lock .msg{color:#ffb4ae!important}
-html body #lock .tools{flex-direction:column;gap:10px}
-html body #lock #unlock{width:100%;height:52px;border:0!important;border-radius:16px!important;background:linear-gradient(90deg,#ffe39a,#d4a531)!important;color:#0b1f4d!important;font-size:16px;font-weight:800}
-html body #lock #back1{background:transparent!important;border:0!important;color:#cbd9fb!important}
-#forgot{display:block;margin:6px 0 0 auto;background:none;border:0;color:#ffd76a;font:inherit;font-size:13px;cursor:pointer}
+html body #lock input{width:100%;box-sizing:border-box;margin-top:12px;height:52px;padding-left:46px!important;border-radius:12px!important;border:1.5px solid #d4a531!important;color:#10213f!important;background:#f7f9fd 15px center/20px no-repeat!important}
+html body #lock input[type=email]{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231556c4' stroke-width='2'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4 4-6 8-6s8 2 8 6'/%3E%3C/svg%3E")!important}html body #lock #apass{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231556c4' stroke-width='2'%3E%3Crect x='4' y='10' width='16' height='11' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E")!important}
+html body #lock #eye{top:calc(50% + 6px)!important;color:#1556c4!important}
+html body #lock .tools{flex-direction:column;gap:8px}
+html body #lock #unlock{width:100%;height:52px;border:2px solid #d4a531!important;border-radius:999px!important;background:linear-gradient(90deg,#0f2f78,#1f6fe5)!important;color:#fff!important;font-size:16px;font-weight:800}
+html body #lock #back1{background:transparent!important;border:0!important;color:#1556c4!important}
+#forgot{display:block;margin:6px 0 0 auto;background:none;border:0;color:#1556c4;font:inherit;font-size:13px;cursor:pointer}
+#find{display:block;width:100%;margin-top:12px}
 </style>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
 import{getAuth,signInWithEmailAndPassword,signOut,updatePassword,sendPasswordResetEmail,setPersistence,inMemoryPersistence}from"https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
-import{getFirestore,doc,collection,getDoc,onSnapshot,writeBatch,setDoc}from"https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
+import{getFirestore,doc,collection,getDoc,getDocs,onSnapshot,writeBatch,setDoc}from"https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyBIapnLvYWujxGOCT2ZTfjKYskJiG3JHac",authDomain:"jersy-registration-27.firebaseapp.com",projectId:"jersy-registration-27",appId:"1:288716162729:web:948980011cb3b4cf794bb8"});
 const auth=getAuth(app),fs=getFirestore(app),ADMIN="5C28Ub2mx2gwQZhHgACnqt0QV5P2";
 setPersistence(auth,inMemoryPersistence).catch(()=>{});
@@ -2141,14 +2142,26 @@ save=()=>{local.save();if(!ready)return;const ops=[],freed=new Set(),used=new Se
  const ids=new Set(DB.map(r=>r.id));
  CLOUD.forEach((old,id)=>{if(!ids.has(id)){ops.push([D("regs",id),null]);freed.add(String(JSON.parse(old).num));CLOUD.delete(id)}});
  DB.forEach(r=>{const s=S_(r),old=CLOUD.get(r.id);if(s===old)return;if(old)freed.add(String(JSON.parse(old).num));CLOUD.set(r.id,s);ops.push([D("regs",r.id),J(r)],[D("nums",r.num),{rid:r.id}])});
- freed.forEach(n=>{if(!used.has(n))ops.push([D("nums",n),null])});write(ops)};
-saveTx=()=>{local.saveTx();if(!ready)return;const t=S_(TX),l=S_(LOG.slice(0,250));
+ freed.forEach(n=>{if(!used.has(n))ops.push([D("nums",n),null])});write(ops);syncRcpt()};
+saveTx=()=>{local.saveTx();if(!ready)return;syncRcpt();const t=S_(TX),l=S_(LOG.slice(0,250));
  if(t!==SENT.tx){SENT.tx=t;setDoc(D("admin","tx"),{v:t}).catch(fail)}
  if(l!==SENT.log){SENT.log=l;setDoc(D("admin","log"),{v:l}).catch(fail)}};
-window.cloudReg=async r=>{if((await getDoc(D("nums",r.num))).exists())throw"num";const b=writeBatch(fs);b.set(D("regs",r.id),J(r));b.set(D("nums",r.num),{rid:r.id});await b.commit();
+window.cloudReg=async r=>{if((await getDoc(D("nums",r.num))).exists())throw"num";const b=writeBatch(fs);b.set(D("regs",r.id),J(r));b.set(D("nums",r.num),{rid:r.id});b.set(RI(await rkey(r),r.id),J(r));await b.commit();
  fetch("https://script.google.com/macros/s/AKfycbyNgrWuBqOZW1Kmad-qLaX_z6Fnd7PHs0XtbhizrieCYH8dC_ccWGdfXNsy1kkUH75HTg/exec",{method:"POST",mode:"no-cors",keepalive:true,body:JSON.stringify(r)}).catch(()=>{})};
+/* receipt copies, findable only with the exact name + mobile */
+const rkey=async r=>{const t=String(r.name).normalize("NFC").trim().replace(/\s+/g," ").toLowerCase()+"|"+String(r.phone).trim();return[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].map(x=>x.toString(16).padStart(2,"0")).join("")};
+const RI=(k,id)=>doc(fs,"rcpt",k,"items",String(id)),RC=new Map();let chain=Promise.resolve();
+function syncRcpt(){chain=chain.then(async()=>{if(!ready)return;const ops=[],ids=new Set();
+ for(const r of DB.slice()){ids.add(r.id);const d=J(r);if(refOf(r)>0){d.got=netOf(r);delete d.inst}const k=await rkey(r),s=k+S_(d),o=RC.get(r.id);if(o&&o.s===s)continue;if(o&&o.k!==k)ops.push([RI(o.k,r.id),null]);RC.set(r.id,{k,s});ops.push([RI(k,r.id),d])}
+ RC.forEach((o,id)=>{if(!ids.has(id)){ops.push([RI(o.k,id),null]);RC.delete(id)}});write(ops)}).catch(fail)}
+if(!IS_ADMIN){const b=h("button","btn ghost","📄 আগের রিসিট খুঁজুন");b.id="find";b.type="button";$("#submit").closest(".cta").after(b);
+ b.onclick=()=>{const w=sheetBox("📄 রিসিট খুঁজুন","রেজিস্ট্রেশনে দেওয়া নাম ও মোবাইল নম্বর হুবহু লিখুন"),n=h("input","f"),m=h("input","f"),go=h("button","btn sm","খুঁজুন"),out=h("div");n.placeholder="পূর্ণ নাম";m.placeholder="01XXXXXXXXX";m.inputMode="numeric";w.append(n,m,go,out);
+  go.onclick=async()=>{if(!n.value.trim()||!m.value.trim()){toast("নাম ও নম্বর দুটোই দিন");return}go.disabled=true;out.textContent="খোঁজা হচ্ছে…";
+   try{const s=await getDocs(collection(fs,"rcpt",await rkey({name:n.value,phone:m.value}),"items"));out.textContent=s.docs.length?"":"কিছু পাওয়া যায়নি। নাম ও নম্বর মিলিয়ে দেখুন।";
+    s.docs.forEach(d=>{const r=migr(d.data()),x=h("button","btn sm ghost","#"+r.num+" · "+r.jname+" · রিসিট দেখুন");x.onclick=()=>{closeSheet();showReceipt(r)};out.appendChild(x)})}
+   catch(e){out.textContent="খোঁজা যায়নি, ইন্টারনেট দেখুন"}go.disabled=false}}}
 /* admin data */
-function stop(){subs.forEach(u=>u());subs=[];if(ready&&!dirty&&navigator.onLine){DB=[];TX=[];LOG=[];UNDO=null;local.save();local.saveTx()}ready=false;CLOUD.clear();signOut(auth)}
+function stop(){subs.forEach(u=>u());subs=[];if(ready&&!dirty&&navigator.onLine){DB=[];TX=[];LOG=[];UNDO=null;local.save();local.saveTx()}ready=false;CLOUD.clear();RC.clear();signOut(auth)}
 function load(){return new Promise((ok,no)=>{const got=new Set(),done=k=>{got.add(k);if(got.size<3||ready)return;ready=true;
   if(!localStorage.getItem("jersey_cloud")){localStorage.setItem("jersey_cloud","1")}
   ok();setTimeout(()=>{try{pushCfgIfNew();save();saveTx()}catch(e){console.error(e);fail()}})};
@@ -2162,7 +2175,7 @@ function load(){return new Promise((ok,no)=>{const got=new Set(),done=k=>{got.ad
    if(i>=0){Object.keys(DB[i]).forEach(k=>delete DB[i][k]);Object.assign(DB[i],r)}else DB.push(r);
    CLOUD.set(id,S_(i>=0?DB[i]:r));
    if(isNew&&ready&&UNDO){const u=JSON.parse(UNDO);if(!u.db.some(x=>x.id===id)){u.db.push(r);UNDO=S_(u)}}});
-  local.save();snapAll();if(ready)render();done("r")},no));
+  local.save();snapAll();if(ready){render();syncRcpt()}done("r")},no));
  ["tx","log"].forEach(k=>subs.push(onSnapshot(D("admin",k),s=>{if(s.exists()&&!s.metadata.hasPendingWrites){const v=s.data().v;SENT[k]=v;if(k==="tx")TX=JSON.parse(v);else LOG=JSON.parse(v);local.saveTx();if(ready)render()}done(k)},no)))})}
 function pushCfgIfNew(){getDoc(D("public","cfg")).then(s=>{if(!s.exists())pushCfg()})}
 /* login */
