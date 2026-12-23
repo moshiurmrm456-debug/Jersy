@@ -1271,16 +1271,17 @@ function askPass(title,txt,fn){const step=(t,p,label,pw)=>{const sh=sheetBox(t,p
   step(title,txt,"হ্যাঁ, এগিয়ে যান",false)}
 let lastUse=Date.now();["pointerdown","keydown","input","scroll"].forEach(n=>document.addEventListener(n,()=>{lastUse=Date.now()},true));
 setInterval(()=>{if(authed&&Date.now()-lastUse>300000){authed=false;closeSheet();if(document.body.classList.contains("adm")){closePv();leave()}toast("নিরাপত্তার জন্য লগআউট হয়েছে")}},10000);
-function openAdmin(){if(authed){view("db");render();dueNotice(false)}else showTerms()}
+const IS_ADMIN=false;
+function openAdmin(){if(!IS_ADMIN)return;if(authed){view("db");render();dueNotice(false)}else showTerms()}
 function showTerms(){const sh=sheetBox("📋 অ্যাডমিন নির্দেশনা","লগইন করার আগে শর্তগুলো পড়ুন।");
   const ol=h("ol");ol.style.cssText="padding-left:20px;margin:0 0 14px;line-height:1.7;font-size:14px";
-  ["টাকা হাতে পেয়েছি বা TrxID মিলিয়ে দেখেছি, তবেই কাউকে Paid করব।","ডিলিট বা Reset করার আগে ভালোভাবে যাচাই করব।","ডাটা শুধু এই ফোনে থাকে, তাই নিয়মিত Backup রাখব।","পাসওয়ার্ড কাউকে দেব না, কাজ শেষে লগআউট করব।","সদস্যদের নাম, মোবাইল নম্বর ও পেমেন্টের তথ্য অন্য কাজে ব্যবহার বা প্রকাশ করব না।"].forEach(t=>ol.appendChild(h("li","",t)));sh.appendChild(ol);
+  ["টাকা হাতে পেয়েছি বা TrxID মিলিয়ে দেখেছি, তবেই কাউকে Paid করব।","ডিলিট বা Reset করার আগে ভালোভাবে যাচাই করব।","ডাটা অনলাইনে থাকে, তবুও নিয়মিত Backup রাখব।","পাসওয়ার্ড কাউকে দেব না, কাজ শেষে লগআউট করব।","সদস্যদের নাম, মোবাইল নম্বর ও পেমেন্টের তথ্য অন্য কাজে ব্যবহার বা প্রকাশ করব না।"].forEach(t=>ol.appendChild(h("li","",t)));sh.appendChild(ol);
   const lb=h("label"),ck=h("input");lb.style.cssText="display:flex;gap:10px;align-items:center;font-size:14px";ck.type="checkbox";ck.style.cssText="width:22px;height:22px;flex:none";lb.append(ck,"আমি সব শর্ত মানতে রাজি");sh.appendChild(lb);
   const b=h("div","tools");b.style.marginTop="14px";const ok=h("button","btn sm","লগইন করুন"),c=h("button","btn sm ghost","বাতিল");ok.disabled=true;ok.style.opacity=".45";b.append(ok,c);sh.appendChild(b);
   ck.onchange=()=>{ok.disabled=!ck.checked;ok.style.opacity=ck.checked?"1":".45"};c.onclick=()=>{closeSheet();clearHash()};
   ok.onclick=()=>{if(!ck.checked)return;closeSheet();view("lock");setTimeout(()=>$("#apass").focus(),50)}}
-snapAll();$("#hbStar").onclick=openAdmin;
-if(location.hash==="#admin")openAdmin();
+snapAll();$("#hbStar").onclick=openAdmin;if(!IS_ADMIN)$("#hbStar").style.display="none";else openAdmin();
+
 window.addEventListener("hashchange",()=>{if(location.hash==="#admin")openAdmin()});
 let unlocking=false;
 async function tryUnlock(){if(unlocking)return;unlocking=true;const u=$("#unlock"),old=u.innerHTML;u.disabled=true;u.textContent="লগইন হচ্ছে…";let m;try{m=await checkPass($("#apass").value)}finally{unlocking=false;u.disabled=false;u.innerHTML=old}
