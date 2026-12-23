@@ -2,6 +2,8 @@
 <html lang="bn">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; frame-src 'self' data: blob:; connect-src 'self' data: blob: https://*.googleapis.com https://api.ipify.org https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
 <title>Jersey Registration</title>
 <meta name="claude:search" content="Jersey registration form where people enter name, jersey name and number, sleeve and size. Includes a password-protected admin area with paid and unpaid tracking, size and sleeve categories, price editing and CSV copy. Dark street-style home page with a jersey pattern, confetti receipt, and dark geometric admin panel themes.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -719,7 +721,7 @@ html body .sheet .chips,html body .sheet input.f{margin-bottom:2px}
 
   <div id="lock" class="hide">
     <div class="card">
-      <div class="lk"><div class="lki">🔒</div><h2>অ্যাডমিন লগইন</h2><p class="lead" style="margin:0">চালিয়ে যেতে পাসওয়ার্ড দিন</p></div>
+      <div class="lk"><div class="lki">🔒</div><h2>অ্যাডমিন লগইন</h2><p class="lead" style="margin:0">আপনার email ও পাসওয়ার্ড দিন</p></div>
       <label>পাসওয়ার্ড</label>
       <div style="position:relative"><input type="password" id="apass" placeholder="পাসওয়ার্ড দিন" style="padding-right:56px"><button type="button" id="eye" aria-label="পাসওয়ার্ড দেখুন" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:var(--sub);cursor:pointer;display:flex;align-items:center;justify-content:center"><svg id="eyeIc" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/><path id="slash" class="hide" d="M3 3l18 18"/></svg></button></div>
       <div class="msg" id="lockMsg"></div>
@@ -2098,16 +2100,32 @@ box.append(l,i)});
 tab.appendChild(box);
 })();
 </script>
+<style>
+html body #lock .card{background:linear-gradient(135deg,transparent 0 62%,rgba(255,255,255,.07) 62%),linear-gradient(165deg,#0b1f4d,#123a8c 60%,#1556c4)!important;border:1.5px solid #d4a531!important;border-radius:28px!important;padding:30px 22px!important;margin-top:26px;box-shadow:0 0 0 5px rgba(212,165,49,.14),0 24px 60px rgba(8,24,66,.45)!important}
+html body #lock h2,html body #lock .lead{color:#fff!important;text-align:center!important;justify-content:center}html body #lock .lead{opacity:.75}
+html body #lock label{display:none}
+html body #lock .lki{width:74px;height:74px;margin:0 auto 14px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;background:linear-gradient(145deg,#ffe39a,#d4a531)!important;box-shadow:0 8px 24px rgba(212,165,49,.45)}
+html body #lock input{width:100%;box-sizing:border-box;margin-top:12px;height:54px;padding-left:48px!important;border-radius:16px!important;border:1px solid rgba(255,255,255,.22)!important;color:#fff!important;-webkit-text-fill-color:#fff;background:rgba(255,255,255,.09) 16px center/20px no-repeat!important}
+html body #lock input::placeholder{color:#b9c9ee;-webkit-text-fill-color:#b9c9ee}
+html body #lock input:focus{border-color:#ffd76a!important;outline:2px solid rgba(255,215,106,.35)}
+html body #lock input[type=email]{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffd76a' stroke-width='2'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4 4-6 8-6s8 2 8 6'/%3E%3C/svg%3E")!important}html body #lock #apass{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffd76a' stroke-width='2'%3E%3Crect x='4' y='10' width='16' height='11' rx='2'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E")!important}
+html body #lock #eye{top:calc(50% + 6px)!important;color:#ffd76a!important}
+html body #lock .msg{color:#ffb4ae!important}
+html body #lock .tools{flex-direction:column;gap:10px}
+html body #lock #unlock{width:100%;height:52px;border:0!important;border-radius:16px!important;background:linear-gradient(90deg,#ffe39a,#d4a531)!important;color:#0b1f4d!important;font-size:16px;font-weight:800}
+html body #lock #back1{background:transparent!important;border:0!important;color:#cbd9fb!important}
+#forgot{display:block;margin:6px 0 0 auto;background:none;border:0;color:#ffd76a;font:inherit;font-size:13px;cursor:pointer}
+</style>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
-import{getAuth,signInWithEmailAndPassword,signOut,updatePassword,setPersistence,inMemoryPersistence}from"https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
+import{getAuth,signInWithEmailAndPassword,signOut,updatePassword,sendPasswordResetEmail,setPersistence,inMemoryPersistence}from"https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
 import{getFirestore,doc,collection,getDoc,onSnapshot,writeBatch,setDoc}from"https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyBIapnLvYWujxGOCT2ZTfjKYskJiG3JHac",authDomain:"jersy-registration-27.firebaseapp.com",projectId:"jersy-registration-27",appId:"1:288716162729:web:948980011cb3b4cf794bb8"});
 const auth=getAuth(app),fs=getFirestore(app),ADMIN="5C28Ub2mx2gwQZhHgACnqt0QV5P2";
 setPersistence(auth,inMemoryPersistence).catch(()=>{});
 const D=(c,i)=>doc(fs,c,String(i)),J=o=>JSON.parse(JSON.stringify(o)),S_=o=>JSON.stringify(o);
 const IMG=["logo","jf","jb"],SENT={},CLOUD=new Map();let ready=false,subs=[];
-const fail=()=>toast("⚠️ অনলাইনে সেভ হয়নি! ইন্টারনেট দেখুন");
+let dirty=false;const fail=()=>(dirty=true,toast("⚠️ অনলাইনে সেভ হয়নি! ইন্টারনেট দেখুন"));
 function write(ops){for(let i=0;i<ops.length;i+=200){const b=writeBatch(fs);ops.slice(i,i+200).forEach(([r,v])=>v===null?b.delete(r):b.set(r,v));b.commit().catch(fail)}}
 /* settings: everyone reads */
 const local={save,saveTx,saveCfg};
@@ -2129,7 +2147,7 @@ saveTx=()=>{local.saveTx();if(!ready)return;const t=S_(TX),l=S_(LOG.slice(0,250)
  if(l!==SENT.log){SENT.log=l;setDoc(D("admin","log"),{v:l}).catch(fail)}};
 window.cloudReg=async r=>{if((await getDoc(D("nums",r.num))).exists())throw"num";const b=writeBatch(fs);b.set(D("regs",r.id),J(r));b.set(D("nums",r.num),{rid:r.id});await b.commit()};
 /* admin data */
-function stop(){subs.forEach(u=>u());subs=[];ready=false;CLOUD.clear();signOut(auth)}
+function stop(){subs.forEach(u=>u());subs=[];if(ready&&!dirty&&navigator.onLine){DB=[];TX=[];LOG=[];UNDO=null;local.save();local.saveTx()}ready=false;CLOUD.clear();signOut(auth)}
 function load(){return new Promise((ok,no)=>{const got=new Set(),done=k=>{got.add(k);if(got.size<3||ready)return;ready=true;
   if(!localStorage.getItem("jersey_cloud")){localStorage.setItem("jersey_cloud","1")}
   ok();setTimeout(()=>{try{pushCfgIfNew();save();saveTx()}catch(e){console.error(e);fail()}})};
@@ -2148,6 +2166,8 @@ function load(){return new Promise((ok,no)=>{const got=new Set(),done=k=>{got.ad
 function pushCfgIfNew(){getDoc(D("public","cfg")).then(s=>{if(!s.exists())pushCfg()})}
 /* login */
 const em=h("input","f");em.type="email";em.placeholder="অ্যাডমিন email";em.value=localStorage.getItem("jersey_email")||"";$("#apass").parentElement.before(em);
+const fg=h("button","",'পাসওয়ার্ড ভুলে গেছেন?');fg.id="forgot";fg.type="button";$("#apass").parentElement.after(fg);
+fg.onclick=()=>{const m=em.value.trim();if(!m){toast("আগে email লিখুন");return}sendPasswordResetEmail(auth,m).then(()=>toast("রিসেট লিংক email-এ পাঠানো হয়েছে")).catch(()=>toast("পাঠানো যায়নি"))};
 checkPass=async v=>{const email=(auth.currentUser&&auth.currentUser.email)||em.value.trim();
  try{const c=await signInWithEmailAndPassword(auth,email,v);if(c.user.uid!==ADMIN){await signOut(auth);return"এই অ্যাকাউন্ট অ্যাডমিন নয়"}
   localStorage.setItem("jersey_email",email);if(!ready)await load();return""}
