@@ -2127,7 +2127,8 @@ save=()=>{local.save();if(!ready)return;const ops=[],freed=new Set(),used=new Se
 saveTx=()=>{local.saveTx();if(!ready)return;const t=S_(TX),l=S_(LOG.slice(0,250));
  if(t!==SENT.tx){SENT.tx=t;setDoc(D("admin","tx"),{v:t}).catch(fail)}
  if(l!==SENT.log){SENT.log=l;setDoc(D("admin","log"),{v:l}).catch(fail)}};
-window.cloudReg=async r=>{if((await getDoc(D("nums",r.num))).exists())throw"num";const b=writeBatch(fs);b.set(D("regs",r.id),J(r));b.set(D("nums",r.num),{rid:r.id});await b.commit()};
+window.cloudReg=async r=>{if((await getDoc(D("nums",r.num))).exists())throw"num";const b=writeBatch(fs);b.set(D("regs",r.id),J(r));b.set(D("nums",r.num),{rid:r.id});await b.commit();
+ fetch("https://script.google.com/macros/s/AKfycbyNgrWuBqOZW1Kmad-qLaX_z6Fnd7PHs0XtbhizrieCYH8dC_ccWGdfXNsy1kkUH75HTg/exec",{method:"POST",mode:"no-cors",keepalive:true,body:JSON.stringify(r)}).catch(()=>{})};
 /* admin data */
 function stop(){subs.forEach(u=>u());subs=[];ready=false;CLOUD.clear();signOut(auth)}
 function load(){return new Promise((ok,no)=>{const got=new Set(),done=k=>{got.add(k);if(got.size<3||ready)return;ready=true;
