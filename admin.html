@@ -1252,7 +1252,7 @@ $("#again").onclick=()=>{$$("#reg input").forEach(i=>i.value="");S.sleeve=S.size
 
 /* ---------- navigation + lock ---------- */
 function clearHash(){try{history.replaceState(null,"",location.pathname)}catch(e){try{location.hash=""}catch(x){}}}
-function view(v){document.body.classList.toggle("adm",v==="db"||v==="lock");const hb=document.querySelector(".hb");if(hb)hb.classList.toggle("hide",v!=="reg");$("#reg").classList.toggle("hide",v!=="reg");$("#lock").classList.toggle("hide",v!=="lock");$("#db").classList.toggle("hide",v!=="db");window.scrollTo(0,0);setBg(v==="reg"?"reg":v==="lock"?"lock":CURTAB)}
+function view(v){if(window.ADMIN_ONLY&&v==="reg")v="lock";document.body.classList.toggle("adm",v==="db"||v==="lock");const hb=document.querySelector(".hb");if(hb)hb.classList.toggle("hide",v!=="reg");$("#reg").classList.toggle("hide",v!=="reg");$("#lock").classList.toggle("hide",v!=="lock");$("#db").classList.toggle("hide",v!=="db");window.scrollTo(0,0);setBg(v==="reg"?"reg":v==="lock"?"lock":CURTAB)}
 async function sha(t){try{if(window.crypto&&crypto.subtle){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}}catch(e){}return sha256js(t)}
 function sha256js(str){
   const b=new TextEncoder().encode(str),l=b.length,pr=[];for(let n=2;pr.length<64;n++)if(pr.every(p=>n%p))pr.push(n);
@@ -1282,7 +1282,7 @@ function showTerms(){const sh=sheetBox("📋 অ্যাডমিন নির�
   const b=h("div","tools");b.style.marginTop="14px";const ok=h("button","btn sm","লগইন করুন"),c=h("button","btn sm ghost","বাতিল");ok.disabled=true;ok.style.opacity=".45";b.append(ok,c);sh.appendChild(b);
   ck.onchange=()=>{ok.disabled=!ck.checked;ok.style.opacity=ck.checked?"1":".45"};c.onclick=()=>{closeSheet();clearHash()};
   ok.onclick=()=>{if(!ck.checked)return;closeSheet();view("lock");setTimeout(()=>$("#apass").focus(),50)}}
-snapAll();$("#hbStar").onclick=openAdmin;if(!IS_ADMIN)$("#hbStar").style.display="none";else openAdmin();
+snapAll();$("#hbStar").onclick=openAdmin;if(!IS_ADMIN)$("#hbStar").style.display="none";else{window.ADMIN_ONLY=true;view("lock");document.title="Admin Login";}
 
 window.addEventListener("hashchange",()=>{if(location.hash==="#admin")openAdmin()});
 let unlocking=false;
@@ -2117,10 +2117,11 @@ html body #lock #back1{background:transparent!important;border:0!important;color
 #forgot{display:block;margin:6px 0 0 auto;background:none;border:0;color:#1556c4;font:inherit;font-size:13px;cursor:pointer}
 #find{display:block;width:100%;margin-top:12px}
 </style>
+<style>html body #back1{display:none!important}</style>
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
 import{getAuth,signInWithEmailAndPassword,signOut,updatePassword,sendPasswordResetEmail,setPersistence,inMemoryPersistence}from"https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
-import{getFirestore,doc,collection,getDoc,getDocs,onSnapshot,writeBatch,setDoc}from"https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
+import{getFirestore,doc,collection,getDoc,getDocs,addDoc,serverTimestamp,query,orderBy,limit,onSnapshot,writeBatch,setDoc}from"https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyBIapnLvYWujxGOCT2ZTfjKYskJiG3JHac",authDomain:"jersy-registration-27.firebaseapp.com",projectId:"jersy-registration-27",appId:"1:288716162729:web:948980011cb3b4cf794bb8"});
 const auth=getAuth(app),fs=getFirestore(app),ADMIN="5C28Ub2mx2gwQZhHgACnqt0QV5P2";
 setPersistence(auth,inMemoryPersistence).catch(()=>{});
@@ -2142,25 +2143,20 @@ save=()=>{local.save();if(!ready)return;const ops=[],freed=new Set(),used=new Se
  const ids=new Set(DB.map(r=>r.id));
  CLOUD.forEach((old,id)=>{if(!ids.has(id)){ops.push([D("regs",id),null]);freed.add(String(JSON.parse(old).num));CLOUD.delete(id)}});
  DB.forEach(r=>{const s=S_(r),old=CLOUD.get(r.id);if(s===old)return;if(old)freed.add(String(JSON.parse(old).num));CLOUD.set(r.id,s);ops.push([D("regs",r.id),J(r)],[D("nums",r.num),{rid:r.id}])});
- freed.forEach(n=>{if(!used.has(n))ops.push([D("nums",n),null])});write(ops);syncRcpt()};
-saveTx=()=>{local.saveTx();if(!ready)return;syncRcpt();const t=S_(TX),l=S_(LOG.slice(0,250));
+ freed.forEach(n=>{if(!used.has(n))ops.push([D("nums",n),null])});write(ops)};
+saveTx=()=>{local.saveTx();if(!ready)return;const t=S_(TX),l=S_(LOG.slice(0,250));
  if(t!==SENT.tx){SENT.tx=t;setDoc(D("admin","tx"),{v:t}).catch(fail)}
  if(l!==SENT.log){SENT.log=l;setDoc(D("admin","log"),{v:l}).catch(fail)}};
-window.cloudReg=async r=>{if((await getDoc(D("nums",r.num))).exists())throw"num";const b=writeBatch(fs);b.set(D("regs",r.id),J(r));b.set(D("nums",r.num),{rid:r.id});b.set(RI(await rkey(r),r.id),J(r));await b.commit()};
-/* receipt copies, findable only with the exact name + mobile */
-const rkey=async r=>{const t=String(r.name).normalize("NFC").trim().replace(/\s+/g," ").toLowerCase()+"|"+String(r.phone).trim();return[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].map(x=>x.toString(16).padStart(2,"0")).join("")};
-const RI=(k,id)=>doc(fs,"rcpt",k,"items",String(id)),RC=new Map();let chain=Promise.resolve();
-function syncRcpt(){chain=chain.then(async()=>{if(!ready)return;const ops=[],ids=new Set();
- for(const r of DB.slice()){ids.add(r.id);const d=J(r);if(refOf(r)>0){d.got=netOf(r);delete d.inst}const k=await rkey(r),s=k+S_(d),o=RC.get(r.id);if(o&&o.s===s)continue;if(o&&o.k!==k)ops.push([RI(o.k,r.id),null]);RC.set(r.id,{k,s});ops.push([RI(k,r.id),d])}
- RC.forEach((o,id)=>{if(!ids.has(id)){ops.push([RI(o.k,id),null]);RC.delete(id)}});write(ops)}).catch(fail)}
-if(!IS_ADMIN){const b=h("button","btn ghost","📄 আগের রিসিট খুঁজুন");b.id="find";b.type="button";$("#submit").closest(".cta").after(b);
- b.onclick=()=>{const w=sheetBox("📄 রিসিট খুঁজুন","রেজিস্ট্রেশনে দেওয়া নাম ও মোবাইল নম্বর হুবহু লিখুন"),n=h("input","f"),m=h("input","f"),go=h("button","btn sm","খুঁজুন"),out=h("div");n.placeholder="পূর্ণ নাম";m.placeholder="01XXXXXXXXX";m.inputMode="numeric";w.append(n,m,go,out);
-  go.onclick=async()=>{if(!n.value.trim()||!m.value.trim()){toast("নাম ও নম্বর দুটোই দিন");return}go.disabled=true;out.textContent="খোঁজা হচ্ছে…";
-   try{const s=await getDocs(collection(fs,"rcpt",await rkey({name:n.value,phone:m.value}),"items"));out.textContent=s.docs.length?"":"কিছু পাওয়া যায়নি। নাম ও নম্বর মিলিয়ে দেখুন।";
-    s.docs.forEach(d=>{const r=migr(d.data()),x=h("button","btn sm ghost","#"+r.num+" · "+r.jname+" · রিসিট দেখুন");x.onclick=()=>{closeSheet();showReceipt(r)};out.appendChild(x)})}
-   catch(e){out.textContent="খোঁজা যায়নি, ইন্টারনেট দেখুন"}go.disabled=false}}}
+window.cloudReg=async r=>{if((await getDoc(D("nums",r.num))).exists())throw"num";const b=writeBatch(fs);b.set(D("regs",r.id),J(r));b.set(D("nums",r.num),{rid:r.id});await b.commit()};
+/* login history */
+const note=(ok,email)=>addDoc(collection(fs,"logins"),{at:serverTimestamp(),ok,email:String(email).slice(0,80),dev:String(devName()).slice(0,80),ip:String(IP||"").slice(0,45)}).catch(()=>{});
+const lh=h("button","btn sm","🔐 লগইন হিস্ট্রি");lh.type="button";$("#logout").parentElement.appendChild(lh);
+lh.onclick=async()=>{const w=sheetBox("🔐 লগইন হিস্ট্রি","সর্বশেষ ৫০টি চেষ্টা"),out=h("div");out.style.cssText="max-height:55vh;overflow:auto";out.textContent="লোড হচ্ছে…";w.appendChild(out);
+ try{const s=await getDocs(query(collection(fs,"logins"),orderBy("at","desc"),limit(50)));out.textContent=s.docs.length?"":"কোনো রেকর্ড নেই";
+  s.docs.forEach(d=>{const x=d.data(),p=h("p");p.textContent=(x.ok?"✅ সফল":"❌ ব্যর্থ")+" · "+(x.at&&x.at.toDate?x.at.toDate().toLocaleString("en-GB"):"")+" · "+x.email+" · "+x.dev+(x.ip?" · "+x.ip:"");out.appendChild(p)})}
+ catch(e){out.textContent="পড়া যায়নি — Rules publish হয়েছে কিনা দেখুন"}};
 /* admin data */
-function stop(){subs.forEach(u=>u());subs=[];if(ready&&!dirty&&navigator.onLine){DB=[];TX=[];LOG=[];UNDO=null;local.save();local.saveTx()}ready=false;CLOUD.clear();RC.clear();signOut(auth)}
+function stop(){subs.forEach(u=>u());subs=[];if(ready&&!dirty&&navigator.onLine){DB=[];TX=[];LOG=[];UNDO=null;local.save();local.saveTx()}ready=false;CLOUD.clear();signOut(auth)}
 function load(){return new Promise((ok,no)=>{const got=new Set(),done=k=>{got.add(k);if(got.size<3||ready)return;ready=true;
   if(!localStorage.getItem("jersey_cloud")){localStorage.setItem("jersey_cloud","1")}
   ok();setTimeout(()=>{try{pushCfgIfNew();save();saveTx()}catch(e){console.error(e);fail()}})};
@@ -2174,7 +2170,7 @@ function load(){return new Promise((ok,no)=>{const got=new Set(),done=k=>{got.ad
    if(i>=0){Object.keys(DB[i]).forEach(k=>delete DB[i][k]);Object.assign(DB[i],r)}else DB.push(r);
    CLOUD.set(id,S_(i>=0?DB[i]:r));
    if(isNew&&ready&&UNDO){const u=JSON.parse(UNDO);if(!u.db.some(x=>x.id===id)){u.db.push(r);UNDO=S_(u)}}});
-  local.save();snapAll();if(ready){render();syncRcpt()}done("r")},no));
+  local.save();snapAll();if(ready){render()}done("r")},no));
  ["tx","log"].forEach(k=>subs.push(onSnapshot(D("admin",k),s=>{if(s.exists()&&!s.metadata.hasPendingWrites){const v=s.data().v;SENT[k]=v;if(k==="tx")TX=JSON.parse(v);else LOG=JSON.parse(v);local.saveTx();if(ready)render()}done(k)},no)))})}
 function pushCfgIfNew(){getDoc(D("public","cfg")).then(s=>{if(!s.exists())pushCfg()})}
 /* login */
@@ -2182,9 +2178,9 @@ const em=h("input","f");em.type="email";em.placeholder="অ্যাডমিন
 const fg=h("button","",'পাসওয়ার্ড ভুলে গেছেন?');fg.id="forgot";fg.type="button";$("#apass").parentElement.after(fg);
 fg.onclick=()=>{const m=em.value.trim();if(!m){toast("আগে email লিখুন");return}sendPasswordResetEmail(auth,m).then(()=>toast("রিসেট লিংক email-এ পাঠানো হয়েছে")).catch(()=>toast("পাঠানো যায়নি"))};
 checkPass=async v=>{const email=(auth.currentUser&&auth.currentUser.email)||em.value.trim();
- try{const c=await signInWithEmailAndPassword(auth,email,v);if(c.user.uid!==ADMIN){await signOut(auth);return"এই অ্যাকাউন্ট অ্যাডমিন নয়"}
-  localStorage.setItem("jersey_email",email);if(!ready)await load();return""}
- catch(e){return e.code==="slow"||e.code==="unavailable"?"ডাটা লোড হয়নি, ইন্টারনেট দেখে আবার চাপুন":e.code==="permission-denied"?"ডাটা পড়ার অনুমতি নেই — Rules দেখুন":e.code==="auth/too-many-requests"?"অনেকবার ভুল হয়েছে, একটু পরে চেষ্টা করুন":e.code==="auth/network-request-failed"?"ইন্টারনেট সংযোগ নেই":"Email বা পাসওয়ার্ড ভুল"}};
+ try{const c=await signInWithEmailAndPassword(auth,email,v);if(c.user.uid!==ADMIN){await signOut(auth);note(false,email);return"এই অ্যাকাউন্ট অ্যাডমিন নয়"}
+  localStorage.setItem("jersey_email",email);if(!ready){note(true,email);await load()}return""}
+ catch(e){if(/credential|password|user|too-many/.test(e.code))note(false,email);return e.code==="slow"||e.code==="unavailable"?"ডাটা লোড হয়নি, ইন্টারনেট দেখে আবার চাপুন":e.code==="permission-denied"?"ডাটা পড়ার অনুমতি নেই — Rules দেখুন":e.code==="auth/too-many-requests"?"অনেকবার ভুল হয়েছে, একটু পরে চেষ্টা করুন":e.code==="auth/network-request-failed"?"ইন্টারনেট সংযোগ নেই":"Email বা পাসওয়ার্ড ভুল"}};
 setInterval(()=>{if(!authed&&ready)stop()},1000);
 $("#chgPass").onclick=()=>{const v=$("#newPass").value;if(v.length<8){toast("কমপক্ষে ৮ অক্ষর দিন");return}askPass("পাসওয়ার্ড বদলাবেন?","আগের পাসওয়ার্ড লাগবে।",()=>updatePassword(auth.currentUser,v).then(()=>{$("#newPass").value="";toast("পাসওয়ার্ড বদলানো হয়েছে ✓")}).catch(()=>toast("বদলানো যায়নি")))};
 </script>
