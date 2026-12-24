@@ -2173,27 +2173,31 @@ const pb=h("button"),pl=h("span"),qa=$(".qa");pb.type="button";pb.append(h("i","
 const badge=()=>{pl.textContent="যাচাই ("+bn(PEND.size)+")"};badge();
 lh.className="";lh.textContent="";lh.append(h("i","","🔐"),h("span","","লগইন হিস্ট্রি"));qa.appendChild(lh);
 [...$("#payM").options].forEach(o=>{if(!["bKash","Nagad","Cash"].includes(o.value))o.remove()});
-function review(){const w=sheetBox("⏳ যাচাই বাকি","Approve করলেই হিসাবে যোগ হবে"),box=h("div");box.style.cssText="max-height:60vh;overflow:auto";w.appendChild(box);
- if(!PEND.size)box.textContent="যাচাই বাকি কোনো আবেদন নেই";
- PEND.forEach((r,id)=>{const c=h("div"),op=h("button","btn sm","📄 সব তথ্য ও রিসিট"),ok=h("button","btn sm","✅ Approve"),no=h("button","btn sm ghost","✕ Reject");c.style.cssText="border:1.5px solid #d4a531;border-radius:14px;padding:12px;margin-bottom:10px;white-space:pre-line;cursor:pointer";
-  c.textContent="#"+r.num+" · "+r.name+" · "+r.phone+"\n"+r.jname+" · "+SL[r.sleeve]+" "+r.size+" · "+money(r.amount)+"\n"+(r.paid?"দিয়েছে "+money(r.got)+" · "+r.method+" → "+(r.rcvName||"—")+" "+(r.rcvNum||"")+(r.trx?" · TrxID "+r.trx:""):"টাকা দেয়নি")+"\n";
-  op.style.cssText="display:block;width:100%;margin:6px 0 8px";op.onclick=()=>pendOpen(id);c.onclick=e=>{if(!e.target.closest("button"))pendOpen(id)};
-  ok.onclick=()=>{if(!ready)return;approve(id);closeSheet();review()};
-  no.onclick=()=>{if(!ready)return;if(!no.dataset.c){no.dataset.c=1;no.textContent="আবার চাপুন: মুছে যাবে";return}reject(id);closeSheet();review()};
-  c.append(op,ok,no);box.appendChild(c)})}
+function review(){const pv=$("#pv"),top=pv.classList.contains("hide")?0:pv.scrollTop;closeSheet();closePv();
+ const bar=h("div","pvbar"),x=h("button","ib","✕");x.setAttribute("aria-label","বন্ধ করুন");x.onclick=closePv;bar.append(h("b","","যাচাই বাকি · "+bn(PEND.size)+" জন"),x);pv.appendChild(bar);
+ if(!PEND.size){const e=h("p","","যাচাই বাকি কোনো আবেদন নেই");e.style.cssText="color:#fff;text-align:center";pv.appendChild(e)}
+ PEND.forEach((raw,id)=>{const r=migr({...raw}),c=pendDoc(r),act=h("div"),ok=h("button","pvb","✅ Accept"),no=h("button","pvb","🗑 Delete"),rc=h("button","pvb","📄 রিসিট");
+  act.style.cssText="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:4px 0 10px";
+  ok.onclick=()=>{if(!ready)return;const done=approve(id);toast(done?"অনুমোদন হয়েছে ✓ হিসাবে যোগ হলো":"এই আবেদন আর যাচাই বাকি নেই");review()};
+  no.onclick=()=>{if(!ready)return;if(!no.dataset.c){no.dataset.c=1;no.textContent="আবার চাপুন: মুছে যাবে";return}const done=reject(id);toast(done?"আবেদন মুছে ফেলা হয়েছে":"এই আবেদন আর যাচাই বাকি নেই");review()};
+  rc.onclick=()=>pendOpen(id);act.append(ok,no,rc);c.appendChild(act);c.style.marginBottom="16px";pv.appendChild(c)});
+ pv.classList.remove("hide");pv.scrollTop=top}
 function approve(id){const r=PEND.get(id);if(!ready||!r)return false;PEND.delete(id);badge();if(DB.some(q=>q.id===id))return false;
  const x={...r};delete x.pend;DB.push(migr(x));if(UNDO){const u=JSON.parse(UNDO);u.db.push(x);UNDO=S_(u)}save();logA("অনুমোদন "+id+" · "+x.name);render();return true}
 function reject(id){const r=PEND.get(id);if(!ready||!r)return false;PEND.delete(id);badge();if(DB.some(q=>q.id===id))return false;
  write([[D("regs",id),null],[D("nums",r.num),null]]);logS("আবেদন বাতিল "+id+" · "+r.name);saveTx();render();return true}
-/* file-like full screen view of one pending registration */
-function pendOpen(id){const raw=PEND.get(id);if(!raw){toast("এই আবেদন আর যাচাই বাকি নেই");review();return}
- const r=migr({...raw});closeSheet();closePv();const pv=$("#pv"),back=()=>{closePv();review()};
- const bar=h("div","pvbar"),x=h("button","ib","✕");x.setAttribute("aria-label","বন্ধ করুন");x.onclick=back;bar.append(h("b","","রেজিস্ট্রেশন যাচাই"),x);
+function pendDoc(r){
  const doc=h("div","pg");doc.style.cssText="box-sizing:border-box;padding:18px 16px 8px;color:#10213f";
  const hd=h("h2","",r.name),sub=h("p","","রিসিট "+r.id+" · ⏳ যাচাই বাকি");hd.style.cssText="margin:0;overflow-wrap:anywhere";sub.style.margin="4px 0 0";doc.append(hd,sub);
  const sec=(t,rows)=>{doc.appendChild(h("h3","hsec",t));const b=h("div","hbox");rows.forEach(a=>kv(b,a[0],fv(a[1])));doc.appendChild(b)};
  sec("রেজিস্ট্রেশনের তথ্য",[[FL.name,r.name],[FL.phone,r.phone],[FL.jname,r.jname],["জার্সি নম্বর",r.num],[FL.sleeve,SL[r.sleeve]],[FL.size,r.size],[FL.date,r.date],["রিসিট নম্বর",r.id]]);
  sec("পেমেন্টের তথ্য (আবেদনকারীর দেওয়া)",[["মোট মূল্য",money(r.amount)],["টাকা দিয়েছে?",r.paid?"হ্যাঁ":"না"],["দিয়েছে",money(gotOf(r))],["বাকি",money(dueOf(r))]].concat(exOf(r)>0?[["পাবে (বাড়তি দিয়েছে)",money(exOf(r))]]:[],r.paid?[[FL.method,r.method],[FL.rcvName,r.rcvName],[FL.rcvNum,r.rcvNum],[FL.sendNum,r.sendNum],[FL.trx,r.trx]]:[]));
+ return doc}
+/* file-like full screen view of one pending registration */
+function pendOpen(id){const raw=PEND.get(id);if(!raw){toast("এই আবেদন আর যাচাই বাকি নেই");review();return}
+ const r=migr({...raw});closeSheet();closePv();const pv=$("#pv"),back=()=>{closePv();review()};
+ const bar=h("div","pvbar"),x=h("button","ib","✕");x.setAttribute("aria-label","বন্ধ করুন");x.onclick=back;bar.append(h("b","","রেজিস্ট্রেশন যাচাই"),x);
+ const doc=pendDoc(r);
  const rc=h("div"),wait=h("p","","রিসিট তৈরি হচ্ছে...");wait.style.cssText="color:#fff;text-align:center";rc.appendChild(wait);
  const act=h("div","pvact"),ok=h("button","pvb","✅ Confirm"),no=h("button","pvb","🗑 Delete"),fab=h("button","fab","⬇  রিসিট ডাউনলোড");act.append(ok,no);fab.disabled=true;
  ok.onclick=()=>{if(!ready)return;const done=approve(id);closePv();toast(done?"অনুমোদন হয়েছে ✓ হিসাবে যোগ হলো":"এই আবেদন আর যাচাই বাকি নেই");review()};
