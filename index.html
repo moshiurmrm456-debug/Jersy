@@ -698,7 +698,8 @@ html body .sheet .chips,html body .sheet input.f{margin-bottom:2px}
           <div id="pAmtBox" class="hide"><label>✏️ আপনি যত টাকা দিয়েছেন (৳) <span class="req">*</span></label><input type="tel" id="pAmt" inputmode="decimal" placeholder="যেমন: 200" autocomplete="off"><div class="hint" id="pAmtH"></div><div class="msg" id="e_pamt"></div></div>
           <label>💳 পেমেন্ট মাধ্যম <span class="req">*</span></label>
           <div class="chips" id="method"></div><div class="msg" id="e_method"></div>
-          <div id="mFields" class="hide">
+          <div id="rcvCards" class="rcards"></div>
+            <div id="mFields" class="hide">
             <div id="gName"><label id="lName">👤 কাকে দিয়েছেন (নাম) <span class="req">*</span></label><input type="text" id="rcvName" list="rcvList" placeholder="গ্রহীতার নাম" autocomplete="off"><div class="msg"></div></div>
             <div id="gNum"><label id="lNum">📱 গ্রহীতার নম্বর <span class="req">*</span></label><input type="tel" id="rcvNum" placeholder="01XXXXXXXXX" maxlength="11" inputmode="numeric"><div class="msg"></div></div>
             <div id="gSend"><label>📤 আপনি যে নম্বর থেকে পাঠিয়েছেন (ঐচ্ছিক)</label><input type="tel" id="sendNum" placeholder="01XXXXXXXXX" maxlength="11" inputmode="numeric"><div class="msg"></div></div>
@@ -765,7 +766,7 @@ html body .sheet .chips,html body .sheet input.f{margin-bottom:2px}
         <div class="row"><div><label>ফুল হাতা (৳)</label><input type="number" class="f" id="pFull"></div><div><label>হাফ হাতা (৳)</label><input type="number" class="f" id="pHalf"></div></div>
         <label>পেমেন্ট নম্বর (ফর্মে দেখাবে — একাধিক যোগ করা যাবে)</label>
         <div id="payList" class="paylist"></div>
-        <div class="payadd"><select class="f" id="payM"><option>bKash</option><option>Nagad</option><option>Rocket</option><option>Upay</option><option>Bank</option><option value="">অন্য</option></select><input type="text" class="f" id="payN" placeholder="নম্বর লিখুন"></div>
+        <div class="payadd" style="flex-wrap:wrap"><input type="text" class="f" id="payNm" placeholder="রিসিভারের নাম" style="flex:1 1 100%"><select class="f" id="payM"><option>bKash</option><option>Nagad</option><option>Rocket</option><option>Upay</option><option>Bank</option><option value="">অন্য</option></select><input type="text" class="f" id="payN" placeholder="নম্বর লিখুন"></div>
         <button class="btn sm ghost" id="payAdd" style="margin-top:10px">➕ নম্বর যোগ করুন</button>
         <div class="tools" style="margin-top:16px"><button class="btn sm" id="saveCfg">সংরক্ষণ</button><button class="btn sm ghost" id="applyAll">সব Unpaid এর মূল্যও বদলান</button></div>
       </div>
@@ -811,9 +812,8 @@ html body .sheet .chips,html body .sheet input.f{margin-bottom:2px}
 <div class="ov hide" id="ov"><div class="sheet" id="sheet"></div></div>
 
 <script>
-const ADMIN_HASH="6d700027633ebe467b3d4604873672dca87518152b5c76bfc53ffa6fa2fdbb12"; // SHA-256 of admin password
 const SIZES=["S","M","L","XL","XXL"],SL={full:"ফুল হাতা",half:"হাফ হাতা"};
-const SKEY="jersey_regs_v1",CKEY="jersey_cfg_v1";
+const SKEY="jersey_pub_regs_v1",CKEY="jersey_pub_cfg_v1";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const bn=n=>String(n).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
 function h(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
@@ -823,26 +823,34 @@ try{Object.assign(CFG,JSON.parse(localStorage.getItem(CKEY)||"{}"))}catch(e){}
 try{DB=JSON.parse(localStorage.getItem(SKEY)||"[]")}catch(e){DB=[]}
 const rk=s=>String(s||"").trim().replace(/\s+/g," ").toLowerCase();
 const partsOf=r=>!r.paid?[]:(r.inst&&r.inst.length?r.inst:[{date:r.date,amt:gotOf(r),method:r.method,rcvName:r.rcvName,rcvNum:r.rcvNum,sendNum:r.sendNum,trx:r.trx}]);
-const trxUsed=(t,skip)=>DB.some(x=>!(skip||[]).includes(x)&&partsOf(x).some(p=>p.trx&&p.trx.toLowerCase()===t.toLowerCase()));
+const PEND=new Map();
+const normNum=v=>String(v||"").replace(/[০-৯]/g,c=>"০১২৩৪৫৬৭৮৯".indexOf(c)).replace(/\D/g,"").replace(/^(00)?880(?=1)/,"0");
+const normName=v=>String(v||"").normalize("NFC").replace(/[\u200B\uFEFF]/g,"").trim().replace(/\s+/g," ");
+const normTrx=v=>String(v||"").replace(/\s+/g,"").toUpperCase();
+const cfgRcv=num=>{const n=normNum(num);return n?(Array.isArray(CFG.pays)?CFG.pays:[]).find(p=>p.nm&&normNum(p.n)===n):null};
+function cleanRec(r){if(r.paid&&r.inst&&r.inst.length)r.got=Math.round(r.inst.reduce((a,p)=>a+(+p.amt||0),0)*100)/100;[r,...(r.inst||[])].forEach(p=>{if(p.rcvName)p.rcvName=normName(p.rcvName);if(p.rcvNum)p.rcvNum=normNum(p.rcvNum)});return r}
+const hasTrx=(x,t)=>partsOf(x).some(p=>p.trx&&normTrx(p.trx)===normTrx(t));
+const trxUsed=(t,skip)=>!!normTrx(t)&&[...DB,...PEND.values()].some(x=>!(skip||[]).includes(x)&&hasTrx(x,t));
 const methodOf=r=>{const m=[...new Set(partsOf(r).map(p=>p.method).filter(Boolean))];return m.length>1?"একাধিক":m[0]||""};
-const gotOf=r=>r.paid?((r.got!==undefined&&r.got!==null&&r.got!=="")?(+r.got||0):(+r.amount||0)):0;
+const gotOf=r=>r.paid?Math.max(0,(r.got!==undefined&&r.got!==null&&r.got!=="")?(+r.got||0):(+r.amount||0)):0;
 const r2=n=>Math.round((+n||0)*100)/100;
 const refOf=r=>r.paid?r2(TX.reduce((s,t)=>s+(t.kind==="refund"&&t.rid===r.id?+t.amount||0:0),0)):0;
-const netOf=r=>r2(gotOf(r)-refOf(r));
+const netOf=r=>Math.max(0,r2(gotOf(r)-refOf(r)));
+const parseAmt=v=>{const s=String(v??"").replace(/[০-৯]/g,c=>"০১২৩৪৫৬৭৮৯".indexOf(c)).replace(/[\s,৳]/g,"");return /^(\d+(\.\d*)?|\.\d+)$/.test(s)?Math.round(+s*100)/100:NaN};
 const dueOf=r=>Math.max(0,r2((+r.amount||0)-netOf(r)));
 const exOf=r=>Math.max(0,r2(netOf(r)-(+r.amount||0)));
 const liveRefunds=()=>TX.filter(t=>t.kind==="refund"&&DB.some(r=>r.id===t.rid&&r.paid));
 const dxText=(a,g)=>{const d=Math.round((a-g)*100)/100;return d>0?"🔴 বাকি থাকবে "+money(d):d<0?"🟣 পাবে "+money(-d)+" (বাড়তি দিয়েছে)":"✅ ঠিক আছে"};
 function migr(r){if(r.paid===undefined)r.paid=r.status==="Paid";if(r.amount===undefined)r.amount=r.total||0;
   if(r.rcvName===undefined){if(r.method==="Cash"){r.rcvName=String(r.payName||"");r.rcvNum="";r.sendNum=""}else{r.rcvName="";r.rcvNum="";r.sendNum=String(r.payNum||"")}}
-  r.rcvNum=r.rcvNum||"";r.sendNum=r.sendNum||"";r.trx=r.trx||"";r.method=r.method||"";
+  r.rcvNum=r.rcvNum||"";cleanRec(r);r.sendNum=r.sendNum||"";r.trx=r.trx||"";r.method=r.method||"";
   if(r.got===undefined||r.got===null||r.got==="")r.got=r.paid?(+r.amount||0):0;if(!r.paid)r.got=0;if(r.paid&&Array.isArray(r.inst)&&r.inst.length)r.got=Math.round(r.inst.reduce((t,x)=>t+(+x.amt||0),0)*100)/100;return r}
 DB.forEach(migr);
-const TKEY="jersey_acc_v1";let TX=[],LOG=[];
+const TKEY="jersey_pub_acc_v1";let TX=[],LOG=[];
 try{const a=JSON.parse(localStorage.getItem(TKEY)||"{}");TX=Array.isArray(a.tx)?a.tx:[];LOG=Array.isArray(a.log)?a.log:[]}catch(e){}
 function saveTx(){try{localStorage.setItem(TKEY,JSON.stringify({tx:TX,log:LOG}))}catch(e){storeFail()}}
 let IP="",DEV="";const SHADOW={};
-try{DEV=localStorage.getItem("jersey_dev")||"";if(!DEV){DEV="DV-"+Math.random().toString(36).slice(2,8).toUpperCase();localStorage.setItem("jersey_dev",DEV)}}catch(e){}
+try{DEV=localStorage.getItem("jersey_pub_dev")||"";if(!DEV){DEV="DV-"+Math.random().toString(36).slice(2,8).toUpperCase();localStorage.setItem("jersey_pub_dev",DEV)}}catch(e){}
 function getIP(){fetch("https://api.ipify.org?format=json").then(r=>r.json()).then(j=>{IP=j.ip}).catch(()=>{})}
 getIP();addEventListener("online",getIP);
 function devName(){const u=navigator.userAgent,o=(u.match(/Android [\d.]+(; [^;)]+)?|iPhone|iPad|Windows|Mac OS X|Linux/)||["অজানা"])[0],br=(u.match(/(Edg|OPR|SamsungBrowser|Firefox|Chrome|Safari)\/\d+/)||[""])[0];return o+(br?" · "+br:"")}
@@ -871,7 +879,7 @@ function hCard(u){const c=h("button","hc"),m=h("span","hm");c.type="button";m.ap
 async function makeAuditPdf(){
 try{await document.fonts.load('600 24px "Noto Sans Bengali"',"হিসাব");await document.fonts.load('700 30px "Noto Sans Bengali"',"হিসাব")}catch(e){}
 const lg=await new Promise(r=>{if(!CFG.logo)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=CFG.logo});
-const W=1240,H=1754,M=64,CW=W-2*M,F='"Noto Sans Bengali",system-ui,sans-serif',INK="#14204a",SAP="#0a1f5c",AMY="#4b2a9a",GOLD="#c9a24a",GL="#f1d994",MUTE="#6b7391",PAPER="#f7f2e7",CARD="#fffdf8",LINE="#e4dac3",ZEB="#f1ebdc",TEAM=CFG.team||"Team Jersey",pages=[],us=hUsers(),
+const W=1240,H=1754,M=44,CW=W-2*M,F='"Noto Sans Bengali",system-ui,sans-serif',INK="#14204a",SAP="#0a1f5c",AMY="#4b2a9a",GOLD="#c9a24a",GL="#f1d994",MUTE="#6b7391",PAPER="#f7f2e7",CARD="#fffdf8",LINE="#e4dac3",ZEB="#f1ebdc",TEAM=CFG.team||"Team Jersey",pages=[],us=hUsers(),
 TC={"নতুন রেজিস্ট্রেশন":"#2a62d6","তথ্য পরিবর্তন":"#7a3fd1","মুছে ফেলা":"#be3455","পেমেন্ট বাতিল":"#c27a0a","পেমেন্ট":"#0f7c8a","অ্যাডমিন প্রবেশ":"#6b7391","সেটিংস পরিবর্তন":"#8a5a00","জমা/খরচ/ফেরত বাতিল":"#be3455","Undo":"#6b7391"};let cv,c,y;
 const T=(t,x,yy,sz,col,wt,al)=>{c.font=(wt||600)+" "+sz+"px "+F;c.fillStyle=col;c.textAlign=al||"left";c.textBaseline="middle";c.fillText(String(t),x,yy)};
 const rr=(x,yy,w,hh,r,fill,line)=>{c.beginPath();c.moveTo(x+r,yy);c.arcTo(x+w,yy,x+w,yy+hh,r);c.arcTo(x+w,yy+hh,x,yy+hh,r);c.arcTo(x,yy+hh,x,yy,r);c.arcTo(x,yy,x+w,yy,r);c.closePath();if(fill){c.fillStyle=fill;c.fill()}if(line){c.strokeStyle=line;c.lineWidth=2;c.stroke()}};
@@ -880,45 +888,55 @@ const pill=(t,cx,cy,w,col,sz)=>{rr(cx-w/2,cy-21,w,42,21,col);T(t,cx,cy+1,sz||20,
 const fit=(t,w,sz,wt)=>{c.font=(wt||600)+" "+sz+"px "+F;t=String(t);if(c.measureText(t).width<=w)return t;while(t.length>1&&c.measureText(t+"…").width>w)t=t.slice(0,-1);return t+"…"};
 const wrap=(t,w,sz)=>{c.font="500 "+sz+"px "+F;const out=[];let l="";for(const ch of Array.from(String(t))){if(c.measureText(l+ch).width>w&&l){const i=l.lastIndexOf(" ");if(i>0){out.push(l.slice(0,i));l=l.slice(i+1)+ch}else{out.push(l);l=ch}}else l+=ch}out.push(l);return out};
 const np=()=>{cv=document.createElement("canvas");cv.width=W;cv.height=H;c=cv.getContext("2d");c.fillStyle=PAPER;c.fillRect(0,0,W,H);
-const first=!pages.length,hh=first?270:96;c.fillStyle=gr(0,0,W,hh,SAP,AMY);c.fillRect(0,0,W,hh);
+const first=!pages.length,hh=first?200:72;c.fillStyle=gr(0,0,W,hh,SAP,AMY);c.fillRect(0,0,W,hh);
 c.fillStyle="rgba(241,217,148,.10)";c.beginPath();c.arc(W-90,20,190,0,7);c.fill();c.beginPath();c.arc(W-320,hh,110,0,7);c.fill();
 c.fillStyle=gr(0,0,W,0,GOLD,GL);c.fillRect(0,hh,W,7);
-if(first){const cx=M+72,cy=135;c.beginPath();c.arc(cx,cy,74,0,7);c.fillStyle=gr(cx-70,cy-70,cx+70,cy+70,GL,GOLD);c.fill();c.beginPath();c.arc(cx,cy,64,0,7);c.fillStyle=CARD;c.fill();
+if(first){const cx=M+72,cy=100;c.beginPath();c.arc(cx,cy,74,0,7);c.fillStyle=gr(cx-70,cy-70,cx+70,cy+70,GL,GOLD);c.fill();c.beginPath();c.arc(cx,cy,64,0,7);c.fillStyle=CARD;c.fill();
 if(lg){c.save();c.beginPath();c.arc(cx,cy,60,0,7);c.clip();const s=Math.min(100/lg.width,100/lg.height);c.drawImage(lg,cx-lg.width*s/2,cy-lg.height*s/2,lg.width*s,lg.height*s);c.restore()}else T(Array.from(TEAM)[0].toUpperCase(),cx,cy+2,60,SAP,700,"center");
-T("অডিট রিপোর্ট",M+180,100,64,"#fff",700);T(TEAM+(CFG.batch?" · ব্যাচ "+bn(CFG.batch):""),M+182,168,30,GL,600);T("AUDIT REPORT · হিসাব ও কার্যক্রমের পূর্ণ নথি",M+182,215,21,"#c9d3f0",500);
-rr(W-M-300,64,300,46,23,"rgba(255,255,255,.12)","rgba(241,217,148,.6)");T(new Date().toLocaleDateString("en-GB"),W-M-150,88,23,GL,600,"center");T(new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}),W-M-150,150,42,"#fff",700,"center")}
-else{T("অডিট রিপোর্ট",M,50,32,"#fff",700);T(TEAM,W-M,50,24,GL,600,"right")}
-pages.push(cv);y=hh+48};
-const need=n=>{if(y+n>H-110)np()};
-const sec=(t,s)=>{need(150);rr(M,y,10,40,5,gr(0,y,0,y+40,GOLD,AMY));T(t,M+30,y+20,34,SAP,700);if(s)T(s,M+30,y+60,20,MUTE,500);y+=s?96:68};
+T("অডিট রিপোর্ট",M+180,70,56,"#fff",700);T(TEAM+(CFG.batch?" · ব্যাচ "+bn(CFG.batch):""),M+182,126,28,GL,600);T("AUDIT REPORT · হিসাব ও কার্যক্রমের পূর্ণ নথি",M+182,168,20,"#c9d3f0",500);
+rr(W-M-300,40,300,46,23,"rgba(255,255,255,.12)","rgba(241,217,148,.6)");T(new Date().toLocaleDateString("en-GB"),W-M-150,63,23,GL,600,"center");T(new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}),W-M-150,122,40,"#fff",700,"center")}
+else{T("অডিট রিপোর্ট",M,37,30,"#fff",700);T(TEAM,W-M,37,22,GL,600,"right")}
+pages.push(cv);y=hh+26};
+const need=n=>{if(y+n>H-72)np()};
+const sec=(t,s)=>{need(110);rr(M,y,10,34,5,gr(0,y,0,y+40,GOLD,AMY));T(t,M+30,y+20,34,SAP,700);if(s)T(s,M+30,y+50,20,MUTE,500);y+=s?70:48};
 const st=u=>{const a=+u.v.amount||0,d=Math.max(0,r2(a-u.got)),x=Math.max(0,r2(u.got-a));return !u.r?["মুছে ফেলা","#6b7280",d,0]:x>0.005?["পাবে","#7a3fd1",x,1]:d<=0?["পেইড","#0f7c8a",d,0]:u.got>0?["বাকি","#c27a0a",d,0]:["বাকি","#be3455",d,0]};
 np();
 const live=us.filter(u=>u.r),sum=f=>r2(live.reduce((a,u)=>a+(+f(u)||0),0)),tot=sum(u=>+u.v.amount||0),got=sum(u=>u.got),due=sum(u=>Math.max(0,(u.v.amount||0)-u.got)),exT=sum(u=>Math.max(0,u.got-(u.v.amount||0)));
-const bw=(CW-60)/4;[["মোট আবেদনকারী",bn(live.length),"#2a62d6"],["মোট মূল্য",money(tot),AMY],["মোট জমা",money(got),"#0f7c8a"],["মোট বাকি",money(due),"#be3455"]].forEach((k,i)=>{const x=M+i*(bw+20);rr(x,y,bw,132,22,CARD,LINE);rr(x+24,y,bw-48,8,4,k[2]);T(k[0],x+bw/2,y+48,22,MUTE,600,"center");T(k[1],x+bw/2,y+94,36,INK,700,"center");if(i===3&&exT>0)T("পাবে "+money(exT),x+bw/2,y+122,18,"#7a3fd1",700,"center")});y+=156;
-const pc=tot>0?Math.min(100,Math.round(sum(u=>Math.min(u.got,u.v.amount||0))/tot*100)):0,bx=M+270,bl=CW-440;rr(M,y,CW,76,22,CARD,LINE);T("আদায়ের অগ্রগতি",M+30,y+38,24,INK,700);rr(bx,y+27,bl,22,11,"#e9e0c9");if(pc>0)rr(bx,y+27,Math.max(22,bl*pc/100),22,11,gr(bx,0,bx+bl,0,AMY,GOLD));T(bn(pc)+"%",M+CW-30,y+38,32,SAP,700,"right");y+=106;
-if(TX.length){let A=null;try{A=acTotals()}catch(e){}if(A){const w3=(CW-60)/4;[["মোট খরচ",money(A.E),"#be3455"],["ফেরত দেওয়া",money(A.F),"#7a3fd1"],["অ্যাডমিনকে জমা",money(A.ho),"#0f7c8a"],["অ্যাডমিন তহবিল",money(A.P),AMY]].forEach((k,i)=>{const x=M+i*(w3+20);rr(x,y,w3,96,20,CARD,LINE);rr(x,y+22,8,52,4,k[2]);T(k[0],x+32,y+34,21,MUTE,600);T(k[1],x+32,y+68,32,INK,700)});y+=128}}
+const bw=(CW-60)/4;[["মোট আবেদনকারী",bn(live.length),"#2a62d6"],["মোট মূল্য",money(tot),AMY],["মোট জমা",money(got),"#0f7c8a"],["মোট বাকি",money(due),"#be3455"]].forEach((k,i)=>{const x=M+i*(bw+20);rr(x,y,bw,116,18,CARD,LINE);rr(x+24,y,bw-48,8,4,k[2]);T(k[0],x+bw/2,y+48,22,MUTE,600,"center");T(k[1],x+bw/2,y+94,36,INK,700,"center");if(i===3&&exT>0)T("পাবে "+money(exT),x+bw/2,y+122,18,"#7a3fd1",700,"center")});y+=130;
+const pc=tot>0?Math.min(100,Math.round(sum(u=>Math.min(u.got,u.v.amount||0))/tot*100)):0,bx=M+270,bl=CW-440;rr(M,y,CW,76,22,CARD,LINE);T("আদায়ের অগ্রগতি",M+30,y+38,24,INK,700);rr(bx,y+27,bl,22,11,"#e9e0c9");if(pc>0)rr(bx,y+27,Math.max(22,bl*pc/100),22,11,gr(bx,0,bx+bl,0,AMY,GOLD));T(bn(pc)+"%",M+CW-30,y+38,32,SAP,700,"right");y+=92;
+if(TX.length){let A=null;try{A=acTotals()}catch(e){}if(A){const w3=(CW-60)/4;[["মোট খরচ",money(A.E),"#be3455"],["ফেরত দেওয়া",money(A.F),"#7a3fd1"],["অ্যাডমিনকে জমা",money(A.ho),"#0f7c8a"],["অ্যাডমিন তহবিল",money(A.P),AMY]].forEach((k,i)=>{const x=M+i*(w3+20);rr(x,y,w3,82,16,CARD,LINE);rr(x,y+22,8,52,4,k[2]);T(k[0],x+32,y+34,21,MUTE,600);T(k[1],x+32,y+60,30,INK,700)});y+=98}}
 const ts=t=>{const m=String(t||"").match(/(\d+)\/(\d+)\/(\d+)\D+(\d+):(\d+)(?::(\d+))?/);return m?new Date(+m[3],m[2]-1,+m[1],+m[4],+m[5],+(m[6]||0)).getTime():0};
 const born=u=>ts(u.v.date)||(u.logs.length?ts(u.logs[u.logs.length-1].t):0);
 us.sort((x,z)=>born(x)-born(z));
 const RED="#be3455",VIO="#7a3fd1",TEAL="#0f7c8a";
-const table=(cols,rows,total)=>{const head=()=>{rr(M,y,CW,56,16,gr(M,0,M+CW,0,SAP,AMY));cols.forEach(k=>T(k[0],M+k[1],y+29,21,GL,700,k[3]||"left"));y+=66};
-need(rows.length<=12?rows.length*60+200:200);head();
-rows.forEach((r,i)=>{if(y+62>H-110){np();head()}if(i%2)rr(M,y,CW,58,14,ZEB);r.forEach((v,j)=>{const k=cols[j],o=v&&v.t!==undefined?v:{t:v};c.font=(o.w||600)+" 22px "+F;T(fit(o.t,k[2],22,o.w||600),M+k[1],y+30,22,o.c||INK,o.w||600,k[3]||"left")});y+=60});
-if(!rows.length){T("কোনো তথ্য নেই",W/2,y+24,22,MUTE,500,"center");y+=56}
-if(total){need(80);y+=6;rr(M,y,CW,62,18,gr(M,0,M+CW,0,GOLD,GL));total.forEach((v,j)=>{if(v)T(v,M+cols[j][1],y+32,23,SAP,700,cols[j][3]||"left")});y+=74}y+=34};
+const table=(cols,rows,total)=>{const head=()=>{rr(M,y,CW,44,12,gr(M,0,M+CW,0,SAP,AMY));cols.forEach(k=>T(k[0],M+k[1],y+23,21,GL,700,k[3]||"left"));y+=50};
+need(rows.length<=4?rows.length*44+110:160);head();
+rows.forEach((r,i)=>{if(y+46>H-72){np();head()}if(i%2)rr(M,y,CW,42,10,ZEB);r.forEach((v,j)=>{const k=cols[j],o=v&&v.t!==undefined?v:{t:v};c.font=(o.w||600)+" 22px "+F;T(fit(o.t,k[2],22,o.w||600),M+k[1],y+22,22,o.c||INK,o.w||600,k[3]||"left")});y+=44});
+if(!rows.length){T("কোনো তথ্য নেই",W/2,y+20,22,MUTE,500,"center");y+=42}
+if(total){need(60);y+=4;rr(M,y,CW,46,14,gr(M,0,M+CW,0,GOLD,GL));total.forEach((v,j)=>{if(v)T(v,M+cols[j][1],y+24,23,SAP,700,cols[j][3]||"left")});y+=52}y+=18};
 const R=(t,x,w)=>[t,x,w,"right"];
 let A=null;try{A=acTotals()}catch(e){}
 const back=sum(u=>exOf(u.r));
+{const P=live.flatMap(u=>partsOf(u.r)),cnt=f=>live.filter(f),row=(l,a)=>[l,bn(a.length)+" জন",money(a.reduce((x,u)=>x+(+u.r.amount||0),0))];
+sec("সারসংক্ষেপ","অবস্থা, হাতা, সাইজ ও পেমেন্ট মাধ্যম অনুযায়ী");
+table([["ধরন",24,600],R("সংখ্যা",850,200),R("মূল্য",CW-30,240)],[row("পুরো পেইড",cnt(u=>dueOf(u.r)<=0)),row("বাকি আছে",cnt(u=>dueOf(u.r)>0)),row("ফুল হাতা",cnt(u=>u.r.sleeve==="full")),row("হাফ হাতা",cnt(u=>u.r.sleeve!=="full")),...SIZES.map(z=>row("সাইজ "+z,cnt(u=>u.r.size===z))).filter((r,i)=>cnt(u=>u.r.size===SIZES[i]).length)]);
+const ms=[...new Set(P.map(p=>p.method||"—"))];
+table([["মাধ্যম",24,600],R("লেনদেন",850,200),R("টাকা",CW-30,240)],ms.map(m=>{const a=P.filter(p=>(p.method||"—")===m);return[m,bn(a.length)+" টি",money(a.reduce((x,p)=>x+(+p.amt||0),0))]}));
+if(pays().length)table([["রিসিভার",24,500],["মাধ্যম",560,200],["নম্বর",800,300]],pays().map(p=>[p.nm||"—",p.m||"—",p.n]));
+sec("জার্সি অর্ডার তালিকা","প্রিন্টে দেওয়ার জন্য");
+table([["ক্রমিক",24,80],["নাম",120,300],["জার্সির নাম",440,280],["নম্বর",750,90],["হাতা",860,100],["সাইজ",980,100]],live.map(u=>[bn(us.indexOf(u)+1),u.name,u.r.jname||"—",fv(u.r.num),u.r.sleeve==="full"?"ফুল":"হাফ",u.r.size||"—"]))}
 /* ১ টাকার হিসাব */
 if(A){sec("১. টাকার হিসাব","ধাপে ধাপে: কত পাওয়ার কথা, কত এসেছে, কত বাকি");
 table([["ধাপ",24,80],["বিবরণ",110,760],R("টাকা",CW-30,240)],[
 ["১","সবার জার্সির মোট মূল্য",money(A.EXP)],
 ["২",{t:"(−) এখনো বাকি আছে",c:RED},{t:money(A.due),c:RED}],
 ["৩",{t:"(+) বাড়তি জমা, ফেরত দিতে হবে",c:VIO},{t:money(A.back),c:VIO}],
-["৪",{t:"(=) এখন থাকার কথা (ফেরত বাদে জমা)",w:700},{t:money(r2(A.C-A.F)),w:700}],
-["৫",{t:"(−) খরচ হয়েছে",c:RED},{t:money(A.E),c:RED}],
-["৬",{t:"(=) এখন হাতে থাকার কথা",w:700},{t:money(r2(A.C-A.F-A.E)),w:700}]]);
-need(Math.min(A.R.length,10)*60+400);sec("২. টাকা এখন কোথায়","কার হাতে কত আছে");
+["৪","মোট আদায় (ফেরতের আগে)",money(A.C)],
+["৫",{t:"(−) ফেরত দেওয়া হয়েছে",c:RED},{t:money(A.F),c:RED}],
+["৬",{t:"(=) এখন থাকার কথা (ফেরত বাদে জমা)",w:700},{t:money(A.N),w:700}],
+["৭",{t:"(−) খরচ হয়েছে",c:RED},{t:money(A.E),c:RED}],
+["৮",{t:"(=) এখন হাতে থাকার কথা",w:700},{t:money(r2(A.C-A.F-A.E)),w:700}]]);
+need(300);sec("২. টাকা এখন কোথায়","কার হাতে কত আছে");
 table([["#",24,60],["কার কাছে",90,300],R("নিয়েছে",590,170),R("জমা / খরচ / ফেরত",850,240),R("হাতে আছে",CW-30,220)],
 A.R.map((a,i)=>[bn(i+1),a.name,money(a.recv),money(r2(a.hoSum+a.exSum+a.rfSum)),{t:money(a.bal),w:700}]).concat([[bn(A.R.length+1),"অ্যাডমিন তহবিল","—",money(r2(A.exNo+A.rfNo)),{t:money(A.P),w:700}]]),
 ["","মোট হাতে আছে","","",money(r2(A.B+A.P))])}
@@ -934,8 +952,8 @@ xl.map(u=>[sl(u),u.name,u.r.phone||"—",money(u.r.amount),money(netOf(u.r)),{t:
 /* ৫ সবার তালিকা */
 sec("৫. সব আবেদনকারীর তালিকা","রেজিস্ট্রেশনের ক্রম অনুযায়ী");
 need(190);const lh=()=>{rr(M,y,CW,56,16,gr(M,0,M+CW,0,SAP,AMY));[["ক্রমিক",M+24,"left"],["নাম",M+120,"left"],["রিসিট",M+440,"left"],["মূল্য",M+700,"right"],["জমা",M+810,"right"],["বাকি/পাবে",M+940,"right"],["অবস্থা",M+1028,"center"]].forEach(k=>T(k[0],k[1],y+29,21,GL,700,k[2]));y+=66};lh();
-us.forEach((u,i)=>{const v=u.v,s=st(u);if(y+70>H-110){np();lh()}if(i%2)rr(M,y,CW,60,14,ZEB);
-T(bn(i+1),M+40,y+31,22,MUTE,600);T(fit(u.name,300,23,700),M+120,y+31,23,INK,700);T(u.id,M+440,y+31,20,MUTE,500);T(u.r?money(v.amount):"—",M+700,y+31,22,INK,600,"right");T(u.r?money(u.got):"—",M+810,y+31,22,INK,600,"right");T(u.r?(s[3]?"পাবে ":"")+money(s[2]):"—",M+940,y+31,s[3]?19:22,s[3]?VIO:s[2]>0?RED:INK,700,"right");pill(s[0],M+1028,y+31,118,s[1],19);y+=62});
+us.forEach((u,i)=>{const v=u.v,s=st(u);if(y+46>H-72){np();lh()}if(i%2)rr(M,y,CW,42,10,ZEB);
+T(bn(i+1),M+40,y+22,22,MUTE,600);T(fit(u.name,300,23,700),M+120,y+22,23,INK,700);T(u.id,M+440,y+22,20,MUTE,500);T(u.r?money(v.amount):"—",M+700,y+22,22,INK,600,"right");T(u.r?money(u.got):"—",M+810,y+22,22,INK,600,"right");T(u.r?(s[3]?"পাবে ":"")+money(s[2]):"—",M+940,y+22,s[3]?19:22,s[3]?VIO:s[2]>0?RED:INK,700,"right");pill(s[0],M+1028,y+22,118,s[1],19);y+=44});
 need(90);y+=6;rr(M,y,CW,66,18,gr(M,0,M+CW,0,GOLD,GL));T("মোট ("+bn(live.length)+" জন)",M+120,y+34,25,SAP,700);T(money(tot),M+700,y+34,24,SAP,700,"right");T(money(got),M+810,y+34,24,SAP,700,"right");T("বাকি "+money(due),M+940,y+34,21,SAP,700,"right");y+=110;
 /* ঘটনার সহজ বিবরণ */
 const what=q=>{const ty=hType(q.d)[1],a=q.a,b=q.b,out=[];
@@ -947,27 +965,27 @@ else if(b&&a)Object.keys(FL).forEach(k=>{const o=fv(b[k]),w=fv(a[k]);if(o!==w)ou
 if(!out.length)out.push(bits.length>2?bits.slice(2).join(" · "):q.d);
 return [ty,out]};
 const ev=(q,n)=>{let [ty,lines]=what(q);const col=/ফেরত দেওয়া হলো/.test(q.d)?VIO:TC[ty]||GOLD;if(/ফেরত দেওয়া হলো/.test(q.d))ty="টাকা ফেরত";const rows=[];lines.forEach(l=>wrap(l,CW-130,22).forEach(s=>rows.push([s,"#33405f",22])));wrap("ডিভাইস: "+(q.dev?q.dev+" · "+q.did:"—")+" · IP: "+(q.ip||"—"),CW-130,17).forEach(s=>rows.push([s,MUTE,17]));
-const eh=54+rows.length*31+18;need(eh);c.fillStyle=LINE;c.fillRect(M+39,y+22,3,eh-8);c.beginPath();c.arc(M+40,y+22,19,0,7);c.fillStyle=col;c.fill();T(bn(n),M+40,y+23,20,"#fff",700,"center");
-T(ty,M+74,y+22,25,col,700);T(q.t,M+CW-8,y+22,20,MUTE,500,"right");rows.forEach((r,i)=>T(r[0],M+74,y+62+i*31,r[2],r[1],500));y+=eh};
-const sub=t=>{need(130);T(t,M+10,y+16,24,SAP,700);y+=42};
-need(760);sec("৬. প্রতিজনের বিস্তারিত","ক) তথ্য  খ) টাকার হিসাব  গ) পেমেন্ট  ঘ) কখন কী হয়েছে");
-us.forEach((u,n)=>{const v=u.v,s=st(u);need(520);
-rr(M,y,CW,96,24,CARD,LINE);rr(M,y+20,8,56,4,s[1]);c.beginPath();c.arc(M+60,y+48,28,0,7);c.fillStyle=gr(M+32,y+20,M+88,y+76,SAP,AMY);c.fill();T(bn(n+1),M+60,y+50,24,"#fff",700,"center");
-T(fit(u.name,CW-470,30,700),M+108,y+34,30,INK,700);T("রিসিট "+u.id+(v.phone?" · "+v.phone:""),M+108,y+70,20,MUTE,500);pill(s[0]+(s[2]>0&&u.r?" "+money(s[2]):""),M+CW-140,y+48,240,s[1],21);y+=114;
-if(v.id){sub("ক) তথ্য");rr(M,y,CW,150,20,ZEB);[["জার্সির নাম",v.jname||"—"],["জার্সি নম্বর",fv(v.num)],["হাতা / সাইজ",(v.sleeve==="full"?"ফুল":"হাফ")+" / "+fv(v.size)],["মোবাইল",fv(v.phone)],["রেজিস্ট্রেশন",fv(v.date)],["অবস্থা",u.r?"সক্রিয়":"মুছে ফেলা হয়েছে"]].forEach((k,i)=>{const x=M+30+(i%3)*(CW/3),yy=y+24+Math.floor(i/3)*64;T(k[0],x,yy+6,19,MUTE,500);T(fit(k[1],CW/3-40,23,600),x,yy+36,23,INK,600)});y+=168}
+const eh=44+rows.length*27+8;need(eh);c.fillStyle=LINE;c.fillRect(M+39,y+22,3,eh-8);c.beginPath();c.arc(M+40,y+22,19,0,7);c.fillStyle=col;c.fill();T(bn(n),M+40,y+23,20,"#fff",700,"center");
+T(ty,M+74,y+22,25,col,700);T(q.t,M+CW-8,y+22,20,MUTE,500,"right");rows.forEach((r,i)=>T(r[0],M+74,y+48+i*27,r[2],r[1],500));y+=eh};
+const sub=t=>{need(170);T(t,M+10,y+14,24,SAP,700);y+=34};
+need(520);sec("৬. প্রতিজনের বিস্তারিত","ক) তথ্য  খ) টাকার হিসাব  গ) পেমেন্ট  ঘ) কখন কী হয়েছে");
+us.forEach((u,n)=>{const v=u.v,s=st(u);need(280);
+rr(M,y,CW,76,18,CARD,LINE);rr(M,y+14,8,48,4,s[1]);c.beginPath();c.arc(M+60,y+38,26,0,7);c.fillStyle=gr(M+34,y+12,M+86,y+64,SAP,AMY);c.fill();T(bn(n+1),M+60,y+40,23,"#fff",700,"center");
+T(fit(u.name,CW-470,30,700),M+108,y+27,29,INK,700);T("রিসিট "+u.id+(v.phone?" · "+v.phone:""),M+108,y+56,20,MUTE,500);pill(s[0]+(s[2]>0&&u.r?" "+money(s[2]):""),M+CW-140,y+38,240,s[1],21);y+=88;
+if(v.id){sub("ক) তথ্য");rr(M,y,CW,124,16,ZEB);[["জার্সির নাম",v.jname||"—"],["জার্সি নম্বর",fv(v.num)],["হাতা / সাইজ",(v.sleeve==="full"?"ফুল":"হাফ")+" / "+fv(v.size)],["মোবাইল",fv(v.phone)],["রেজিস্ট্রেশন",fv(v.date)],["অবস্থা",u.r?"সক্রিয়":"মুছে ফেলা হয়েছে"]].forEach((k,i)=>{const x=M+30+(i%3)*(CW/3),yy=y+12+Math.floor(i/3)*56;T(k[0],x,yy+6,19,MUTE,500);T(fit(k[1],CW/3-40,23,600),x,yy+32,23,INK,600)});y+=134}
 if(u.r){const rf=liveRefunds().filter(t=>t.rid===u.id);sub("খ) টাকার হিসাব");
 const bx=[["মূল্য",money(u.r.amount),INK],["দিয়েছে",money(gotOf(u.r)),TEAL],["ফেরত পেয়েছে",money(refOf(u.r)),VIO],exOf(u.r)>0?["পাবে",money(exOf(u.r)),VIO]:["বাকি",money(dueOf(u.r)),dueOf(u.r)>0?RED:INK]],w4=(CW-60)/4;
-bx.forEach((k,i)=>{const x=M+i*(w4+20);rr(x,y,w4,88,18,CARD,LINE);T(k[0],x+w4/2,y+28,20,MUTE,600,"center");T(k[1],x+w4/2,y+62,28,k[2],700,"center")});y+=108;
+bx.forEach((k,i)=>{const x=M+i*(w4+20);rr(x,y,w4,70,14,CARD,LINE);T(k[0],x+w4/2,y+21,20,MUTE,600,"center");T(k[1],x+w4/2,y+49,27,k[2],700,"center")});y+=82;
 const pm=partsOf(u.r).map(p=>[p.date,money(p.amt),p.method||"—",(p.rcvName||"—")+(p.rcvNum?" · "+p.rcvNum:""),p.trx||"—"]).concat(rf.map(t=>[t.date,{t:"−"+money(t.amount),c:VIO},{t:"ফেরত",c:VIO},t.who||"অ্যাডমিন তহবিল",t.note||"—"]));
 sub("গ) পেমেন্ট");table([["তারিখ ও সময়",20,270],R("টাকা",420,110),["মাধ্যম",450,110],["কাকে / কার হাত থেকে",580,330],["TrxID / নোট",920,170]],pm)}
 sub("ঘ) কখন কী হয়েছে (পুরনো থেকে নতুন)");
-if(u.logs.length)u.logs.slice().reverse().forEach((q,i)=>ev(q,i+1));else{T("কোনো লগ নেই",M+74,y+16,20,MUTE,500);y+=40}y+=40});
+if(u.logs.length)u.logs.slice().reverse().forEach((q,i)=>ev(q,i+1));else{T("কোনো লগ নেই",M+74,y+16,20,MUTE,500);y+=40}y+=16});
 /* ৭ খরচ ও জমা */
 if(TX.length){sec("৭. খরচ, জমা ও ফেরতের তালিকা","পুরনো থেকে নতুন");
 table([["#",24,50],["তারিখ ও সময়",80,270],["ধরন",370,120],["বিবরণ",500,420],R("টাকা",CW-30,160)],
 TX.slice().sort((x,z)=>ts(x.date)-ts(z.date)).map((t,i)=>[bn(i+1),t.date,t.kind==="handover"?"জমা":t.kind==="refund"?"ফেরত":"খরচ",t.kind==="handover"?(t.who||"")+" → "+(t.to||"অ্যাডমিন"):t.kind==="refund"?(t.who||"তহবিল")+" → "+t.to:t.title+" ("+(t.who||"তহবিল")+")",money(t.amount)]))}
 const gl=LOG.filter(q=>!logId(q));if(gl.length){sec("৮. অ্যাডমিন কার্যক্রম","লগইন ও অন্যান্য রেকর্ড, পুরনো থেকে নতুন"+(gl.length>150?" (সর্বশেষ "+bn(150)+" টি)":""));gl.slice(0,150).reverse().forEach((q,i)=>ev(q,i+1))}
-pages.forEach((p,i)=>{c=p.getContext("2d");c.fillStyle=gr(M,0,W-M,0,GOLD,GL);c.fillRect(M,H-78,CW,3);T(TEAM,M,H-44,20,MUTE,600);T("পৃষ্ঠা "+bn(i+1)+" / "+bn(pages.length),W/2,H-44,21,SAP,700,"center");T("অডিট রিপোর্ট",W-M,H-44,20,MUTE,600,"right")});
+pages.forEach((p,i)=>{c=p.getContext("2d");c.fillStyle=gr(M,0,W-M,0,GOLD,GL);c.fillRect(M,H-56,CW,3);T(TEAM,M,H-30,20,MUTE,600);T("পৃষ্ঠা "+bn(i+1)+" / "+bn(pages.length),W/2,H-30,21,SAP,700,"center");T("অডিট রিপোর্ট",W-M,H-30,20,MUTE,600,"right")});
 const jpgs=pages.map(p=>Uint8Array.from(atob(p.toDataURL("image/jpeg",.92).split(",")[1]),x=>x.charCodeAt(0)));
 const out=buildPdf(jpgs,W,H,595,842);return{pages,blob:out instanceof Blob?out:new Blob([out],{type:"application/pdf"})}}
 async function openAudit(b){
@@ -977,7 +995,7 @@ try{showPv(await makeAuditPdf(),"audit","audit-report-"+new Date().toISOString()
 if(b){b.disabled=false;b.textContent=o}}
 let HN=30;
 function storeFail(){setTimeout(()=>toast("⚠️ ডাটা সেভ হয়নি! এখনই Backup কপি করে রাখুন"),300)}
-function save(){try{localStorage.setItem(SKEY,JSON.stringify(DB))}catch(e){storeFail()}}
+function save(){DB.forEach(cleanRec);try{localStorage.setItem(SKEY,JSON.stringify(DB))}catch(e){storeFail()}}
 function saveCfg(){try{localStorage.setItem(CKEY,JSON.stringify(CFG))}catch(e){storeFail()}}
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2200)}
 function copy(t){try{const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove();toast("কপি হয়েছে ✓")}catch(e){toast("কপি করা যায়নি")}}
@@ -1144,7 +1162,7 @@ function initForm(){
   chips($("#sleeve"),sleeveItems(),()=>S.sleeve,v=>{S.sleeve=v;$("#e_sleeve").textContent="";calc()});
   chips($("#size"),SIZES.map(v=>({v,l:v})),()=>S.size,v=>{S.size=v;$("#e_size").textContent="";calc()});
   $$("#paid .chip").forEach(c=>c.onclick=()=>{$$("#paid .chip").forEach(x=>x.classList.remove("on"));c.classList.add("on");S.paid=c.dataset.v;$("#e_paid").textContent="";payUI()});
-  bannerUI();const n=$("#payNote");const pt=payText();n.textContent=pt?"📲 "+pt.replace(/\n/g,"   ·   "):"";n.classList.toggle("hide",!pt);
+  bannerUI();const n=$("#payNote");const pt=payText();n.style.whiteSpace="pre-line";n.textContent=pt?"📲 টাকা পাঠান:\n"+pt:"";n.classList.toggle("hide",!pt);rcvCards();
   calc();
 }
 function calc(){
@@ -1219,20 +1237,21 @@ $("#submit").onclick=()=>{
   if(!phoneOk(phone))e=bad("phone","সঠিক মোবাইল নম্বর দিন");
   if(!jn)e=bad("jname","জার্সির নাম আবশ্যক");
   if(num===""||+num<0||+num>99||!Number.isInteger(+num))e=bad("jnum","০–৯৯ এর মধ্যে দিন");
-  else if(DB.some(r=>+r.num===+num))e=bad("jnum","এই নম্বর নেওয়া হয়ে গেছে");
+  else if([...DB,...PEND.values()].some(r=>+r.num===+num))e=bad("jnum","এই নম্বর নেওয়া হয়ে গেছে");
   if(!S.sleeve){$("#e_sleeve").textContent="হাতা বাছাই করুন";e=true}
   if(!S.size){$("#e_size").textContent="সাইজ বাছাই করুন";e=true}
   if(S.paid===""){$("#e_paid").textContent="একটি অপশন বাছাই করুন";e=true}
   if(S.paid==="1"){if(!S.method){$("#e_method").textContent="পেমেন্ট মাধ্যম বাছাই করুন";e=true}else{const cash=S.method==="Cash",rn=$("#rcvNum").value.trim(),sn=$("#sendNum").value.trim(),tx=$("#trx").value.trim();
   if(!$("#rcvName").value.trim())e=bad("rcvName","কাকে টাকা দিয়েছেন তার নাম দিন");
-  if(!cash&&!phoneOk(rn))e=bad("rcvNum","গ্রহীতার সঠিক "+S.method+" নম্বর দিন");else if(cash&&rn&&!phoneOk(rn))e=bad("rcvNum","সঠিক নম্বর দিন");
+  if(!cash&&!phoneOk(rn)&&!cfgRcv(rn))e=bad("rcvNum","গ্রহীতার সঠিক "+S.method+" নম্বর দিন");else if(cash&&rn&&!phoneOk(rn))e=bad("rcvNum","সঠিক নম্বর দিন");
   if(!cash&&sn&&!phoneOk(sn))e=bad("sendNum","সঠিক নম্বর দিন");
   if(!cash&&tx&&trxUsed(tx))e=bad("trx","এই TrxID আগেই ব্যবহার হয়েছে")}}
-  if(S.paid==="1"&&(S.pmode||"full")==="part"&&!(r2($("#pAmt").value.trim())>0)){$("#e_pamt").textContent="কত টাকা দিয়েছেন তা লিখুন";e=true}
+  if(S.paid==="1"&&(S.pmode||"full")==="part"&&!(parseAmt($("#pAmt").value)>0)){$("#e_pamt").textContent=$("#pAmt").value.trim()?"০ এর বেশি সঠিক সংখ্যা লিখুন":"কত টাকা দিয়েছেন তা লিখুন";e=true}
   if(e){toast("লাল তারকা চিহ্নিত ঘরগুলো সঠিকভাবে পূরণ করুন");return}
-  if(S.paid==="1"&&(S.pmode||"full")==="part"){const g=r2($("#pAmt").value.trim()),ex=r2(g-CFG[S.sleeve]);if(ex>0.005&&!again($("#submit"),"x"+g+S.sleeve,"মূল্যের চেয়ে "+money(ex)+" বেশি"))return}
+  if(S.paid==="1"&&(S.pmode||"full")==="part"){const g=parseAmt($("#pAmt").value),ex=r2(g-CFG[S.sleeve]);if(ex>0.005&&!again($("#submit"),"x"+g+S.sleeve,"মূল্যের চেয়ে "+money(ex)+" বেশি"))return}
   const btn=$("#submit");btn.innerHTML='<span class="spin"></span>জমা হচ্ছে...';btn.disabled=true;
-  const pdd=S.paid==="1";const rec={id:"JR"+Date.now().toString(36).toUpperCase().slice(-6),date:new Date().toLocaleString("en-GB"),name,phone,jname:jn,num:+num,sleeve:S.sleeve,size:S.size,amount:CFG[S.sleeve],paid:pdd,got:pdd?((S.pmode||"full")==="part"?Math.round((+$("#pAmt").value.trim())*100)/100:CFG[S.sleeve]):0,method:pdd?S.method:"",rcvName:pdd?canonName($("#rcvName").value.trim().replace(/\s+/g," "),$("#rcvNum").value.trim()):"",rcvNum:pdd?$("#rcvNum").value.trim():"",sendNum:pdd&&S.method!=="Cash"?$("#sendNum").value.trim():"",trx:pdd&&S.method!=="Cash"?$("#trx").value.trim():""};
+  const pdd=S.paid==="1";const rec={id:"JR"+Date.now().toString(36).toUpperCase().slice(-6),date:new Date().toLocaleString("en-GB"),name,phone,jname:jn,num:+num,sleeve:S.sleeve,size:S.size,amount:CFG[S.sleeve],paid:pdd,got:pdd?((S.pmode||"full")==="part"?parseAmt($("#pAmt").value):CFG[S.sleeve]):0,method:pdd?S.method:"",rcvName:pdd?canonName($("#rcvName").value.trim().replace(/\s+/g," "),$("#rcvNum").value.trim()):"",rcvNum:pdd?$("#rcvNum").value.trim():"",sendNum:pdd&&S.method!=="Cash"?$("#sendNum").value.trim():"",trx:pdd&&S.method!=="Cash"?$("#trx").value.trim():""};
+  cleanRec(rec);const listed=cfgRcv(rec.rcvNum);if(listed)rec.rcvName=normName(listed.nm);if(!IS_ADMIN)rec.ok=false;else rec.ok=true;
   const reset=()=>{btn.disabled=false;btn.textContent="রেজিস্ট্রেশন সম্পন্ন করুন"};
   (window.cloudReg?window.cloudReg(rec):Promise.reject()).then(()=>{UNDO=null;$$("#undo,#acUndo").forEach(e=>e.classList.add("hide"));if(!DB.some(x=>x.id===rec.id))DB.push(rec);save();logA("নতুন রেজিস্ট্রেশন "+rec.id+" · "+rec.name+" · "+descr(rec));showReceipt(rec);reset()}).catch(e=>{reset();if(e==="num")bad("jnum","এই নম্বর নেওয়া হয়ে গেছে");toast(e==="num"?"অন্য নম্বর দিন":"রেজিস্ট্রেশন জমা হয়নি — ইন্টারনেট দেখে আবার চেষ্টা করুন")})
 };
@@ -1253,18 +1272,6 @@ $("#again").onclick=()=>{$$("#reg input").forEach(i=>i.value="");S.sleeve=S.size
 /* ---------- navigation + lock ---------- */
 function clearHash(){try{history.replaceState(null,"",location.pathname)}catch(e){try{location.hash=""}catch(x){}}}
 function view(v){document.body.classList.toggle("adm",v==="db"||v==="lock");const hb=document.querySelector(".hb");if(hb)hb.classList.toggle("hide",v!=="reg");$("#reg").classList.toggle("hide",v!=="reg");$("#lock").classList.toggle("hide",v!=="lock");$("#db").classList.toggle("hide",v!=="db");window.scrollTo(0,0);setBg(v==="reg"?"reg":v==="lock"?"lock":CURTAB)}
-async function sha(t){try{if(window.crypto&&crypto.subtle){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}}catch(e){}return sha256js(t)}
-function sha256js(str){
-  const b=new TextEncoder().encode(str),l=b.length,pr=[];for(let n=2;pr.length<64;n++)if(pr.every(p=>n%p))pr.push(n);
-  const fr=x=>Math.floor((x-Math.floor(x))*4294967296),K=pr.map(p=>fr(Math.cbrt(p))),H=pr.slice(0,8).map(p=>fr(Math.sqrt(p))|0);
-  const n=((l+9+63)>>6)<<6,w=new Uint8Array(n),dv=new DataView(w.buffer);w.set(b);w[l]=128;dv.setUint32(n-4,(l*8)>>>0);dv.setUint32(n-8,Math.floor(l/536870912));
-  const rr=(x,k)=>(x>>>k)|(x<<(32-k));
-  for(let o=0;o<n;o+=64){const W=new Array(64);for(let i=0;i<16;i++)W[i]=dv.getUint32(o+i*4)|0;
-    for(let i=16;i<64;i++){const s0=rr(W[i-15],7)^rr(W[i-15],18)^(W[i-15]>>>3),s1=rr(W[i-2],17)^rr(W[i-2],19)^(W[i-2]>>>10);W[i]=(W[i-16]+s0+W[i-7]+s1)|0}
-    let [a,b2,c,d,e,f,g,h2]=H;
-    for(let i=0;i<64;i++){const S1=rr(e,6)^rr(e,11)^rr(e,25),ch=(e&f)^(~e&g),t1=(h2+S1+ch+(K[i]|0)+W[i])|0,S0=rr(a,2)^rr(a,13)^rr(a,22),mj=(a&b2)^(a&c)^(b2&c),t2=(S0+mj)|0;h2=g;g=f;f=e;e=(d+t1)|0;d=c;c=b2;b2=a;a=(t1+t2)|0}
-    H[0]=(H[0]+a)|0;H[1]=(H[1]+b2)|0;H[2]=(H[2]+c)|0;H[3]=(H[3]+d)|0;H[4]=(H[4]+e)|0;H[5]=(H[5]+f)|0;H[6]=(H[6]+g)|0;H[7]=(H[7]+h2)|0}
-  return H.map(x=>(x>>>0).toString(16).padStart(8,"0")).join("")}
 let authed=false,taps=0,tt;
 async function checkPass(v){return "ইন্টারনেট সংযোগ লাগবে"}
 function askPass(title,txt,fn){const step=(t,p,label,pw)=>{const sh=sheetBox(t,p);let i;if(pw){i=h("input","f");i.type="password";i.placeholder="অ্যাডমিন পাসওয়ার্ড";sh.appendChild(i)}
@@ -1314,7 +1321,7 @@ function render(){
   const cap=h("small","","পেমেন্ট সম্পন্ন"),dw=h("div","dw");cap.style.marginTop="4px";dw.append(dn,cap);
   hr.append(l,dw);hc.appendChild(hr);hero.appendChild(hc);
   const st=$("#stats");st.textContent="";
-  [["✅ পেইড",bn(pd.length)+" জন","g"],["⏳ বাকি",bn(up.length)+" জন","r"],["💰 জমা (ফেরত বাদে)",money(DB.reduce((a,r)=>a+netOf(r),0)),"g"],["📌 বাকি আছে",money(DB.reduce((a,r)=>a+dueOf(r),0)),"r"]].concat(DB.some(r=>exOf(r)>0)?[["🟣 বাড়তি দিয়েছে — পাবে",money(DB.reduce((a,r)=>a+exOf(r),0)),"v x"]]:[]).forEach(x=>{const d=h("div","stat "+x[2]);d.append(h("b","",x[1]),h("span","",x[0]));st.appendChild(d)});
+  [["✅ পেইড",bn(pd.length)+" জন","g"],["⏳ বাকি",bn(up.length)+" জন","r"],...(DB.some(r=>refOf(r)>0)?[["🧾 মোট আদায় (ফেরতের আগে)",money(DB.reduce((a,r)=>a+gotOf(r),0)),"g"],["↩️ ফেরত দেওয়া হয়েছে",money(DB.reduce((a,r)=>a+refOf(r),0)),"r"]]:[]),["💰 জমা (ফেরত বাদে)",money(DB.reduce((a,r)=>a+netOf(r),0)),"g"],["📌 বাকি আছে",money(DB.reduce((a,r)=>a+dueOf(r),0)),"r"]].concat(DB.some(r=>exOf(r)>0)?[["🟣 বাড়তি দিয়েছে — পাবে",money(DB.reduce((a,r)=>a+exOf(r),0)),"v x"]]:[]).forEach(x=>{const d=h("div","stat "+x[2]);d.append(h("b","",x[1]),h("span","",x[0]));st.appendChild(d)});
   filt($("#fSt"),[["all","সব"],["paid","পেইড"],["unpaid","বাকি"]].map(a=>({v:a[0],l:a[1]})),"st");
   filt($("#fSl"),[{v:"all",l:"সব হাতা"},{v:"full",l:"ফুল"},{v:"half",l:"হাফ"}],"sl");
   filt($("#fSz"),[{v:"all",l:"সব সাইজ"},...SIZES.map(v=>({v,l:v}))],"sz");
@@ -1365,11 +1372,11 @@ function tickCd(){
   const z=v=>String(v).padStart(2,"0");setFl("#cdD",z(d));setFl("#cdH",z(hh));setFl("#cdM",z(m));setFl("#cdS",z(s));
   $("#cdE").textContent="Ends: "+new Date(CFG.tm.end).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"});
   $("#cdCard").classList.toggle("urg",CFG.tm.end-Date.now()<864e5)}
-setInterval(tickCd,250);
+setInterval(tickCd,1000);
 function pays(){if(!Array.isArray(CFG.pays)){CFG.pays=CFG.note?[{m:"",n:CFG.note}]:[];CFG.note="";saveCfg()}return CFG.pays}
-function payText(sep){return pays().map(p=>(p.m?p.m+": ":"")+p.n).join(sep||"\n")}
-function paysUI(){const l=$("#payList");l.textContent="";pays().forEach((p,i)=>{const d=h("div","pi"),x=h("button","","✕");x.setAttribute("aria-label","মুছুন");x.onclick=()=>{logS("পেমেন্ট নম্বর মুছে ফেলা: "+(p.m?p.m+" ":"")+p.n);CFG.pays.splice(i,1);saveCfg();initForm();paysUI();toast("মুছে ফেলা হয়েছে")};d.append(h("b","",p.m||"📲"),h("span","",p.n),x);l.appendChild(d)})}
-$("#payAdd").onclick=()=>{const n=$("#payN").value.trim();if(!n){toast("নম্বর লিখুন");return}pays().push({m:$("#payM").value,n});logS("পেমেন্ট নম্বর যোগ: "+($("#payM").value?$("#payM").value+" ":"")+n);saveCfg();$("#payN").value="";initForm();paysUI();toast("যোগ হয়েছে ✓")};
+function payText(sep){return pays().map(p=>(p.nm?p.nm+" — ":"")+(p.m?p.m+": ":"")+p.n).join(sep||"\n")}
+function paysUI(){const l=$("#payList");l.textContent="";pays().forEach((p,i)=>{const d=h("div","pi"),x=h("button","","✕");x.setAttribute("aria-label","মুছুন");x.onclick=()=>{logS("পেমেন্ট নম্বর মুছে ফেলা: "+(p.m?p.m+" ":"")+p.n);CFG.pays.splice(i,1);saveCfg();initForm();paysUI();toast("মুছে ফেলা হয়েছে")};d.append(h("b","",p.m||"📲"),h("span","",(p.nm?p.nm+" · ":"")+p.n),x);l.appendChild(d)})}
+$("#payAdd").onclick=()=>{const n=$("#payN").value.trim();if(!n){toast("নম্বর লিখুন");return}const nm=$("#payNm").value.trim();if(!nm){toast("রিসিভারের নাম লিখুন");return}pays().push({nm:normName(nm),m:$("#payM").value,n:/^[+\d০-৯\s()-]+$/.test(n)?normNum(n):n});$("#payNm").value="";logS("পেমেন্ট নম্বর যোগ: "+($("#payM").value?$("#payM").value+" ":"")+n);saveCfg();$("#payN").value="";initForm();paysUI();toast("যোগ হয়েছে ✓")};
 function mkDg(c){const d=h("i","dg"),t=h("div","ft"),a=h("div","fa"),b=h("div","fb");a.appendChild(h("b","",c));b.appendChild(h("b","",c));t.append(a,b);d.appendChild(t);d.dataset.v=c;return d}
 function setFl(id,str){const el=$(id);if(el.children.length!==str.length){el.textContent="";[...str].forEach(c=>el.appendChild(mkDg(c)));return}
   [...str].forEach((c,i)=>{const d=el.children[i];if(d.dataset.v===c)return;d.dataset.v=c;const t=d.firstChild,fa=t.querySelector(".fa b"),fb=t.querySelector(".fb b");
@@ -1406,10 +1413,9 @@ $("#bUnpaid").onclick=()=>askPass("Unpaid করবেন?","সিলেক্�
 $("#bDel").onclick=()=>askPass("ডিলিট করবেন?","সিলেক্ট করা রেজিস্ট্রেশন মুছে যাবে।",()=>{const bk=wouldBreak(()=>{DB=DB.filter(r=>!SEL.has(r.id))});if(bk.length){toast(breakMsg(bk));return}snap();DB.filter(r=>SEL.has(r.id)).forEach(r=>logA("মুছে ফেলা হয়েছে "+r.id+" · "+r.name+" · "+descr(r)));DB=DB.filter(r=>!SEL.has(r.id));SEL.clear();save();render();toast("মুছে ফেলা হয়েছে (Undo করা যাবে)")});
 $("#rstPay").onclick=()=>askPass("সব পেমেন্ট Reset?","সবাই Unpaid হয়ে যাবে।",()=>unpay(DB.filter(r=>r.paid)));
 $("#bkp").onclick=()=>copy(JSON.stringify({cfg:{full:CFG.full,half:CFG.half,pays:pays(),open:CFG.open,team:CFG.team,batch:CFG.batch,tm:CFG.tm},db:DB,tx:TX,log:LOG}));
-$("#chgPass").onclick=()=>{const v=$("#newPass").value;if(v.length<4){toast("কমপক্ষে ৪ অক্ষর দিন");return}askPass("পাসওয়ার্ড বদলাবেন?","আগের পাসওয়ার্ড লাগবে।",async()=>{try{CFG.hash=await sha(v);logS("অ্যাডমিন পাসওয়ার্ড বদলানো হয়েছে");saveCfg();$("#newPass").value="";toast("পাসওয়ার্ড বদলানো হয়েছে ✓")}catch(e){toast("বদলানো যায়নি")}})};
 function sheetBox(title,txt){const sh=$("#sheet");sh.textContent="";sh.appendChild(h("h2","",title));sh.appendChild(h("p","lead",txt));$("#ov").classList.remove("hide");return sh}
 $("#clr").onclick=()=>askPass("⚠️ সব ডাটা Reset","সব রেজিস্ট্রেশন, হিসাব ও History মুছে যাবে। History আর ফেরত আসবে না।",()=>{snap();logA("সব ডাটা Reset ("+DB.length+" রেজিস্ট্রেশন, "+TX.length+" জমা/খরচ)");DB=[];TX=[];LOG=[];snapAll();SEL.clear();save();saveTx();render();toast("ডাটাবেজ রিসেট হয়েছে (Undo করা যাবে)")});
-const norm=r=>migr({id:r.id||"JR"+Math.random().toString(36).slice(2,8).toUpperCase(),date:r.date||new Date().toLocaleString("en-GB"),name:String(r.name||""),phone:String(r.phone||""),jname:String(r.jname||"").toUpperCase(),num:+r.num||0,sleeve:r.sleeve==="half"?"half":"full",size:SIZES.includes(r.size)?r.size:"M",amount:+(r.amount??r.total)||0,paid:r.paid!==undefined?!!r.paid:r.status==="Paid",method:r.method||"",got:r.got,rcvName:r.rcvName,rcvNum:r.rcvNum,sendNum:r.sendNum,trx:r.trx,payNum:r.payNum,payName:r.payName,...(Array.isArray(r.inst)?{inst:r.inst}:{})});
+const norm=r=>migr({ok:r.ok!==false,id:r.id||"JR"+Math.random().toString(36).slice(2,8).toUpperCase(),date:r.date||new Date().toLocaleString("en-GB"),name:String(r.name||""),phone:String(r.phone||""),jname:String(r.jname||"").toUpperCase(),num:+r.num||0,sleeve:r.sleeve==="half"?"half":"full",size:SIZES.includes(r.size)?r.size:"M",amount:+(r.amount??r.total)||0,paid:r.paid!==undefined?!!r.paid:r.status==="Paid",method:r.method||"",got:r.got,rcvName:r.rcvName,rcvNum:r.rcvNum,sendNum:r.sendNum,trx:r.trx,payNum:r.payNum,payName:r.payName,...(Array.isArray(r.inst)?{inst:r.inst}:{})});
 $("#rst").onclick=()=>{
   const sh=sheetBox("ব্যাকআপ Restore","Backup কপি করা লেখাটি এখানে পেস্ট করুন।");
   const ta=h("textarea");ta.style.cssText="width:100%;height:150px;border-radius:18px;border:1.5px solid var(--stroke);background:var(--field);color:var(--text);padding:12px;font:inherit";sh.appendChild(ta);
@@ -1417,8 +1423,8 @@ $("#rst").onclick=()=>{
   const go=rep=>{let d,arr;try{d=JSON.parse(ta.value);arr=Array.isArray(d)?d:d.db}catch(e){}
     if(!Array.isArray(arr)){toast("সঠিক ব্যাকআপ পেস্ট করুন");return}
     const list=arr.filter(x=>x&&x.name).map(norm);snap();
-    if(rep){DB=list;if(d.cfg){CFG.full=+d.cfg.full||CFG.full;CFG.half=+d.cfg.half||CFG.half;if(d.cfg.pays)CFG.pays=d.cfg.pays;else if(d.cfg.note)CFG.pays=[{m:"",n:d.cfg.note}];if(d.cfg.team!==undefined)CFG.team=d.cfg.team;if(d.cfg.batch!==undefined)CFG.batch=d.cfg.batch;if(d.cfg.tm)CFG.tm=d.cfg.tm;if(d.cfg.open!==undefined)CFG.open=d.cfg.open;saveCfg();initForm()}}
-    else{const ids=new Set(DB.map(x=>x.id));list.forEach(x=>{if(!ids.has(x.id))DB.push(x)})}
+    if(rep){DB=list.filter(x=>!PEND.has(x.id));if(d.cfg){CFG.full=+d.cfg.full||CFG.full;CFG.half=+d.cfg.half||CFG.half;if(d.cfg.pays)CFG.pays=d.cfg.pays;else if(d.cfg.note)CFG.pays=[{m:"",n:d.cfg.note}];if(d.cfg.team!==undefined)CFG.team=d.cfg.team;if(d.cfg.batch!==undefined)CFG.batch=d.cfg.batch;if(d.cfg.tm)CFG.tm=d.cfg.tm;if(d.cfg.open!==undefined)CFG.open=d.cfg.open;saveCfg();initForm()}}
+    else{const ids=new Set(DB.map(x=>x.id));list.forEach(x=>{if(!ids.has(x.id)&&!PEND.has(x.id))DB.push(x)})}
     if(rep)TX=[];if(d&&Array.isArray(d.log)){const k=q=>q.t+"|"+q.d,have=new Set(LOG.map(k));LOG=rep?d.log.slice():LOG.concat(d.log.filter(q=>!have.has(k(q))))}
     if(d&&Array.isArray(d.tx)){if(rep)TX=d.tx;else{const ti=new Set(TX.map(x=>x.id));d.tx.forEach(x=>{if(!ti.has(x.id))TX.push(x)})}}logA("Restore ("+(rep?"রিপ্লেস":"মার্জ")+") · "+list.length+" রেজিস্ট্রেশন");saveTx();SEL.clear();save();closeSheet();render();const du=[...new Set(DB.filter((x,i)=>DB.findIndex(y=>+y.num===+x.num)!==i).map(x=>x.num))];toast(du.length?"⚠️ Restore হয়েছে, কিন্তু ডুপ্লিকেট জার্সি নম্বর: "+du.join(", "):"Restore সম্পন্ন ✓");
     const bad=[...negNames(),...DB.filter(r=>netOf(r)<-0.005).map(r=>r.name+" ("+r.id+")")];
@@ -1459,7 +1465,7 @@ function edit(r){rcvListUI();
     if(!String(M.name).trim()||!String(M.jname).trim()||M.num===""||String(M.amount).trim()===""||!(+M.amount>=0)){toast("নাম, জার্সি, নম্বর ও পরিমাণ দিন");return}
     if(!(Number.isInteger(+M.num)&&+M.num>=0&&+M.num<=99)){toast("জার্সি নম্বর ০–৯৯ এর মধ্যে পূর্ণসংখ্যা দিন");return}
     if(String(M.phone).trim()&&(!r||String(M.phone).trim()!==String(r.phone))&&!phoneOk(String(M.phone).trim())){toast("সঠিক মোবাইল নম্বর দিন");return}
-    if(DB.some(x=>x!==r&&+x.num===+M.num)){toast("এই জার্সি নম্বর আগে থেকেই আছে");return}
+    if([...DB,...PEND.values()].some(x=>x!==r&&+x.num===+M.num)){toast("এই জার্সি নম্বর আগে থেকেই আছে");return}
     if(M.paid){const cash=M.method==="Cash",rn=String(M.rcvNum).trim(),tx=String(M.trx).trim();
       if(!M.method){toast("পেমেন্ট মাধ্যম বাছাই করুন");return}
       if(!String(M.rcvName).trim()){toast("কে টাকা নিয়েছে তার নাম দিন");return}
@@ -1470,12 +1476,12 @@ function edit(r){rcvListUI();
       if(r&&r2(M.got)<refOf(r)-0.005){toast("আগেই "+money(refOf(r))+" ফেরত দেওয়া হয়েছে — প্রাপ্ত টাকা এর কম হতে পারে না");return}
       const ex=r2(M.got-M.amount);if(ex>0.005&&(!r||r2(M.got)!==r2(gotOf(r))||+M.amount!==+r.amount)&&!again(sv,"x"+M.got+"|"+M.amount,"মূল্যের চেয়ে "+money(ex)+" বেশি"))return}
     const o={id:r?r.id:"JR"+Date.now().toString(36).toUpperCase().slice(-6),date:r?r.date:new Date().toLocaleString("en-GB"),name:String(M.name).trim(),phone:String(M.phone).trim(),jname:String(M.jname).trim().toUpperCase(),num:+M.num,sleeve:M.sleeve,size:M.size,amount:+M.amount,paid:!!M.paid,got:M.paid?Math.round((+M.got||0)*100)/100:0,method:M.paid?(M.method||""):"",rcvName:M.paid?canonName(String(M.rcvName).trim().replace(/\s+/g," "),String(M.rcvNum).trim()):"",rcvNum:M.paid?String(M.rcvNum).trim():"",sendNum:M.paid&&M.method!=="Cash"?String(M.sendNum).trim():"",trx:M.paid&&M.method!=="Cash"?String(M.trx).trim():""};
-    const apply=x=>{Object.assign(x,o);if(!o.paid)clearPay(x);else if(!multi&&x.inst&&x.inst.length)x.inst=[{date:x.inst[0].date,amt:o.got,method:o.method,rcvName:o.rcvName,rcvNum:o.rcvNum,sendNum:o.sendNum,trx:o.trx}]};
+    const apply=x=>{Object.assign(x,o);if(!o.paid)clearPay(x);else if(!multi&&x.inst&&x.inst.length)x.inst=[{date:x.inst[0].date,amt:o.got,method:o.method,rcvName:o.rcvName,rcvNum:o.rcvNum,sendNum:o.sendNum,trx:o.trx}];cleanRec(x)};
     if(r&&!o.paid&&refOf(r)>0&&!again(sv,"u"+r.id,"Unpaid করলে "+money(refOf(r))+" রিফান্ডের রেকর্ড মুছে যাবে"))return;
     if(r){const bk=wouldBreak(()=>{const x=DB.find(q=>q.id===r.id);if(x)apply(x)});if(bk.length){toast(breakMsg(bk));return}r=DB.find(q=>q.id===r.id)||r}
     snap();
     if(r){const ch=[];[["name","নাম"],["phone","মোবাইল"],["jname","জার্সির নাম"],["num","নম্বর"],["sleeve","হাতা"],["size","সাইজ"],["amount","মূল্য"],["paid","পেমেন্ট"],["got","প্রাপ্ত"],["method","মাধ্যম"],["rcvName","গ্রহীতা"],["rcvNum","গ্রহীতার নম্বর"],["sendNum","প্রেরক নম্বর"],["trx","TrxID"]].forEach(a=>{const x=r[a[0]],y=o[a[0]];if(String(x===undefined?"":x)!==String(y===undefined?"":y))ch.push(a[1]+": "+(x===undefined||x===""?"—":x)+" → "+(y===""?"—":y))});if(ch.length)logA("এডিট "+r.id+" · "+r.name+" · "+ch.join("; "))}else logA("অ্যাডমিন যোগ করেছে "+o.id+" · "+o.name+" · "+descr(o));
-    if(r){apply(r);if(!o.paid)saveTx()}else DB.push(o);
+    if(r){apply(r);if(!o.paid)saveTx()}else{o.ok=true;DB.push(o)}
     save();closeSheet();render();toast("সংরক্ষিত ✓")};
   $("#ov").classList.remove("hide");
 }
@@ -1508,11 +1514,11 @@ function rcvClusters(extra){
   DB.forEach(r=>partsOf(r).forEach(p=>add(p.rcvName,p.rcvNum,1)));TX.forEach(t=>add(t.who,"",.01));
   if(extra)add(extra.name,extra.num,.001);
   const par=items.map((_,i)=>i),f=i=>par[i]===i?i:(par[i]=f(par[i]));
-  for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++)if(sameRcv(items[i],items[j]))par[f(i)]=f(j);
+  for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++)if(sameRcv(items[i],items[j])||(items[i].num&&normNum(items[i].num)===normNum(items[j].num)&&cfgRcv(items[i].num)))par[f(i)]=f(j);
   const g=new Map();items.forEach((it,i)=>{const c=f(i);if(!g.has(c))g.set(c,[]);g.get(c).push(it)});
   const of={},disp={},alts={};
   g.forEach(list=>{const wn=new Map();list.forEach(it=>{const k=rk(it.name),o=wn.get(k);wn.set(k,{name:o?o.name:it.name,w:(o?o.w:0)+it.w})});
-    const arr=[...wn.entries()].sort((a,b)=>b[1].w-a[1].w),best=arr[0][1],key="c_"+(rnorm(best.name)||rk(best.name));
+    const arr=[...wn.entries()].sort((a,b)=>b[1].w-a[1].w),q=list.map(it=>cfgRcv(it.num)).find(Boolean),best=q?{name:normName(q.nm)}:arr[0][1],key="c_"+(rnorm(best.name)||rk(best.name));
     arr.forEach(e=>{of[e[0]]=key});disp[key]=best.name;alts[key]=arr.filter(e=>e[1].w>=.5).map(e=>e[1].name)});
   return {of,disp,alts}}
 function canonName(name,num){name=String(name||"").trim().replace(/\s+/g," ");if(!name)return "";const c=rcvClusters({name,num:num||""});return c.disp[c.of[rk(name)]]||name}
@@ -1613,7 +1619,7 @@ function receivers(){
 function acTotals(){
   const R=receivers(),sm=a=>r2(a.reduce((s,x)=>s+(+x.amount||0),0));
   const C=r2(DB.reduce((s,r)=>s+gotOf(r),0)),EXP=r2(DB.reduce((s,r)=>s+(+r.amount||0),0)),ho=sm(TX.filter(t=>t.kind==="handover")),exs=TX.filter(t=>t.kind==="expense"),E=sm(exs),exNo=sm(exs.filter(t=>!t.who)),rfs=liveRefunds(),F=sm(rfs),rfNo=sm(rfs.filter(t=>!t.who)),B=r2(R.reduce((s,a)=>s+a.bal,0));
-  return {R,C,EXP,F,rfNo,due:r2(DB.reduce((s,r)=>s+dueOf(r),0)),back:r2(DB.reduce((s,r)=>s+exOf(r),0)),ho,E,exNo,B,P:r2(ho-exNo-rfNo)};
+  return {R,C,N:r2(DB.reduce((s,r)=>s+netOf(r),0)),EXP,F,rfNo,due:r2(DB.reduce((s,r)=>s+dueOf(r),0)),back:r2(DB.reduce((s,r)=>s+exOf(r),0)),ho,E,exNo,B,P:r2(ho-exNo-rfNo)};
 }
 function csvAll(){
   const q=v=>"\""+String(v).replace(/^(?=[=+\-@])/,"'").replace(/"/g,"\"\"")+"\"",L=a=>a.map(q).join(",");
@@ -2064,26 +2070,31 @@ $("#qNew").onclick=()=>edit(null);
 $("#qPdf").onclick=()=>$("#pdfBtn").click();
 $("#qCsv").onclick=()=>$("#copyCsv").click();
 $("#qUn").onclick=()=>{F.st="unpaid";F.sl="all";F.sz="all";F.q="";$("#q").value="";tab("ls");render()};
-function pHint(){const e=$("#pAmtH");if(!e)return;const t=S.sleeve?CFG[S.sleeve]:0,v=$("#pAmt").value.trim();e.textContent=!t?"আগে হাতা বাছাই করুন":v===""?"মোট "+money(t)+" — আপনি কত দিয়েছেন তা লিখুন":dxText(t,+v||0)}
+function pHint(){const e=$("#pAmtH");if(!e)return;const t=S.sleeve?CFG[S.sleeve]:0,v=$("#pAmt").value.trim();e.textContent=!t?"আগে হাতা বাছাই করুন":v===""?"মোট "+money(t)+" — আপনি কত দিয়েছেন তা লিখুন":dxText(t,parseAmt(v)||0)}
+function rcvCards(){const box=$("#rcvCards");if(!box)return;box.textContent="";const sel=normNum($("#rcvNum").value);
+  pays().forEach(p=>{const m=p.m||"অন্য";if(!p.nm||!p.n||(S.method&&S.method!==m))return;const b=h("button","rcard"+(S.method===m&&sel&&sel===normNum(p.n)?" on":""));b.type="button";b.append(h("small","",m),h("b","",p.nm),h("span","",p.n));
+  b.onclick=()=>{S.method=m;$("#rcvName").value=normName(p.nm);$("#rcvNum").value=normNum(p.n)||p.n;["#e_method","#rcvName","#rcvNum"].forEach(q=>{const e=$(q);if(q==="#e_method")e.textContent="";else{e.classList.remove("err");e.parentElement.querySelector(".msg").textContent=""}});payUI()};box.appendChild(b)})}
 function payUI(){
   chips($("#pmode"),[{v:"full",l:"✅ পুরো টাকা দিয়েছি"},{v:"part",l:"✏️ কিছু টাকা দিয়েছি"}],()=>S.pmode||"full",v=>{S.pmode=v;payUI()});$("#pAmtBox").classList.toggle("hide",(S.pmode||"full")!=="part");pHint();
   const on=S.paid==="1",m=S.method;$("#mBox").classList.toggle("hide",!on);
-  chips($("#method"),[{v:"bKash",l:"bKash",c:"pm-b"},{v:"Nagad",l:"Nagad",c:"pm-n"},{v:"Cash",l:"Cash",c:"pm-c"}],()=>S.method,v=>{S.method=v;$("#e_method").textContent="";payUI()});
+  chips($("#method"),[{v:"bKash",l:"bKash",c:"pm-b"},{v:"Nagad",l:"Nagad",c:"pm-n"},...[...new Set(pays().filter(p=>p.nm).map(p=>p.m||"অন্য"))].filter(m=>!["bKash","Nagad","Cash"].includes(m)).map(m=>({v:m,l:m})),{v:"Cash",l:"Cash",c:"pm-c"}],()=>S.method,v=>{const n=normNum($("#rcvNum").value);if(cfgRcv(n)&&!pays().some(p=>normNum(p.n)===n&&(p.m||"অন্য")===v)){$("#rcvName").value="";$("#rcvNum").value=""}S.method=v;$("#e_method").textContent="";payUI()});
+  rcvCards();
   $("#mFields").classList.toggle("hide",!on||!m);$("#gSend").classList.toggle("hide",m==="Cash");$("#gTrx").classList.toggle("hide",m==="Cash");
   $("#lName").firstChild.textContent=m==="Cash"?"🙋 কাকে ক্যাশ দিয়েছেন (নাম) ":"👤 যার "+m+" এ পাঠিয়েছেন (নাম) ";
   $("#lNum").firstChild.textContent=m==="Cash"?"📱 গ্রহীতার নম্বর (ঐচ্ছিক) ":"📱 যে "+m+" নম্বরে পাঠিয়েছেন ";
   rcvListUI();
 }
-document.addEventListener("input",e=>{const i=e.target;if(i&&i.type==="tel"&&/[০-৯]/.test(i.value))i.value=i.value.replace(/[০-৯]/g,d=>"০১২৩৪৫৬৭৮৯".indexOf(d))},true);
-setBg("reg");initForm();payUI();$("#pAmt").addEventListener("input",()=>{$("#e_pamt").textContent="";pHint()});applyOpen();autoNum($("#rcvName"),$("#rcvNum"));
+document.addEventListener("input",e=>{const i=e.target;if(i&&(i.type==="tel"||/^(numeric|decimal)$/.test(i.inputMode))){const v=i.value.replace(/[০-৯]/g,d=>"০১২৩৪৫৬৭৮৯".indexOf(d)),c=i.inputMode==="decimal"?v.replace(/[\s,৳]/g,""):v;if(c!==i.value)i.value=c}},true);
+setBg("reg");initForm();payUI();$("#pAmt").addEventListener("input",()=>{$("#e_pamt").textContent="";pHint()});applyOpen();autoNum($("#rcvName"),$("#rcvNum"));$("#rcvNum").addEventListener("input",rcvCards);
 </script>
 <style>html body .chip.pm-b{border:2px solid #e2136e!important;color:#e2136e!important}html body .chip.pm-b::before{content:"📱 "}html body .chip.pm-b.on{background:#e2136e!important;color:#fff!important}html body .chip.pm-b.on small{color:#fff!important}html body .chip.pm-n{border:2px solid #ec6b1f!important;color:#ec6b1f!important}html body .chip.pm-n::before{content:"📱 "}html body .chip.pm-n.on{background:#ec6b1f!important;color:#fff!important}html body .chip.pm-n.on small{color:#fff!important}html body .chip.pm-c{border:2px solid #15803d!important;color:#15803d!important}html body .chip.pm-c::before{content:"💵 "}html body .chip.pm-c.on{background:#15803d!important;color:#fff!important}html body .chip.pm-c.on small{color:#fff!important}</style>
 <style id="pmStyle"></style>
+<style>.rcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:10px 0}.rcards:empty{display:none}html body button.rcard{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:14px;border:2px solid var(--stroke);background:var(--field);color:var(--text);font:inherit;text-align:left;overflow-wrap:anywhere}html body button.rcard small{font-weight:700;opacity:.75}html body button.rcard.on{border-color:#d4a531;box-shadow:0 0 0 3px rgba(212,165,49,.4)}</style>
 <style>html body .pp.ex{background:linear-gradient(180deg,#8b5cf6,#5b2fc2)!important;border-color:#d4a531!important;color:#fff!important}.stat.v b{color:#8b5cf6}.stat.x{grid-column:1/-1}</style>
 <script>
 (function(){
-const M=[["pm-b","bKash","#e2136e"],["pm-n","Nagad","#ec6b1f"],["pm-c","Cash","#15803d"]],K="jersey_paylogo_v1";let L={};
-try{L=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
+const M=[["pm-b","bKash","#e2136e"],["pm-n","Nagad","#ec6b1f"],["pm-c","Cash","#15803d"]],K="jersey_pub_paylogo_v1";let L={};
+try{L=JSON.parse(localStorage.getItem(K)||localStorage.getItem("jersey_paylogo_v1"))||{}}catch(e){}
 function paint(){let c="";M.forEach(([cl,n,col])=>{const q="html body .chip."+cl+":not(#_):not(#__)";
 const g={"pm-b":["#f0448f","#c20f5c"],"pm-n":["#f7861f","#c9500a"],"pm-c":["#22a34a","#106b31"]}[cl];
 c+=q+":not(.on){background:#fff!important;border:2px solid "+col+"!important;color:"+col+"!important}";
@@ -2136,14 +2147,12 @@ IMG.forEach(k=>onSnapshot(D("public",k),s=>{if(!s.exists()||s.metadata.hasPendin
 function pushCfg(){const c={};["full","half","pays","open","team","batch","tm"].forEach(k=>{if(CFG[k]!==undefined)c[k]=CFG[k]});
  if(S_(c)!==SENT.cfg){SENT.cfg=S_(c);setDoc(D("public","cfg"),J(c)).catch(fail)}
  IMG.forEach(k=>{const v=CFG[k]||"";if(v!==(SENT[k]||"")){SENT[k]=v;setDoc(D("public",k),{v}).catch(fail)}})}
-saveCfg=()=>{local.saveCfg();if(ready)pushCfg()};
+saveCfg=()=>{local.saveCfg();if(IS_ADMIN&&ready)pushCfg()};
 /* registrations: only changed records are written */
-save=()=>{local.save();if(!ready)return;const ops=[],freed=new Set(),used=new Set(DB.map(r=>String(r.num)));
- const ids=new Set(DB.map(r=>r.id));
- CLOUD.forEach((old,id)=>{if(!ids.has(id)){ops.push([D("regs",id),null]);freed.add(String(JSON.parse(old).num));CLOUD.delete(id)}});
+save=()=>{local.save();if(!IS_ADMIN||!ready)return;const ops=[],freed=new Set(),used=new Set(DB.map(r=>String(r.num)));
  DB.forEach(r=>{const s=S_(r),old=CLOUD.get(r.id);if(s===old)return;if(old)freed.add(String(JSON.parse(old).num));CLOUD.set(r.id,s);ops.push([D("regs",r.id),J(r)],[D("nums",r.num),{rid:r.id}])});
  freed.forEach(n=>{if(!used.has(n))ops.push([D("nums",n),null])});write(ops)};
-saveTx=()=>{local.saveTx();if(!ready)return;const t=S_(TX),l=S_(LOG.slice(0,250));
+saveTx=()=>{local.saveTx();if(!IS_ADMIN||!ready)return;const t=S_(TX),l=S_(LOG.slice(0,250));
  if(t!==SENT.tx){SENT.tx=t;setDoc(D("admin","tx"),{v:t}).catch(fail)}
  if(l!==SENT.log){SENT.log=l;setDoc(D("admin","log"),{v:l}).catch(fail)}};
 window.cloudReg=async r=>{if((await getDoc(D("nums",r.num))).exists())throw"num";const b=writeBatch(fs);b.set(D("regs",r.id),J(r));b.set(D("nums",r.num),{rid:r.id});await b.commit();
@@ -2158,12 +2167,12 @@ lh.onclick=async()=>{const w=sheetBox("🔐 লগইন হিস্ট্র�
 /* admin data */
 function stop(){subs.forEach(u=>u());subs=[];if(ready&&!dirty&&navigator.onLine){DB=[];TX=[];LOG=[];UNDO=null;local.save();local.saveTx()}ready=false;CLOUD.clear();signOut(auth)}
 function load(){return new Promise((ok,no)=>{const got=new Set(),done=k=>{got.add(k);if(got.size<3||ready)return;ready=true;
-  if(!localStorage.getItem("jersey_cloud")){localStorage.setItem("jersey_cloud","1")}
+  if(!localStorage.getItem("jersey_pub_cloud")){localStorage.setItem("jersey_pub_cloud","1")}
   ok();setTimeout(()=>{try{pushCfgIfNew();save();saveTx()}catch(e){console.error(e);fail()}})};
   setTimeout(()=>{if(!ready){subs.forEach(u=>u());subs=[];no({code:"slow"})}},20000);
  let first=true;
  subs.push(onSnapshot(collection(fs,"regs"),s=>{
-  if(first){first=false;const have=new Set(s.docs.map(d=>d.id));if(localStorage.getItem("jersey_cloud"))DB=DB.filter(r=>have.has(r.id))}
+  if(first){first=false;const have=new Set(s.docs.map(d=>d.id));if(localStorage.getItem("jersey_pub_cloud"))DB=DB.filter(r=>have.has(r.id))}
   s.docChanges().forEach(c=>{const id=c.doc.id,i=DB.findIndex(r=>r.id===id);
    if(c.type==="removed"){CLOUD.delete(id);if(i>=0)DB.splice(i,1);return}
    const r=migr(c.doc.data()),isNew=!CLOUD.has(id);
@@ -2174,12 +2183,12 @@ function load(){return new Promise((ok,no)=>{const got=new Set(),done=k=>{got.ad
  ["tx","log"].forEach(k=>subs.push(onSnapshot(D("admin",k),s=>{if(s.exists()&&!s.metadata.hasPendingWrites){const v=s.data().v;SENT[k]=v;if(k==="tx")TX=JSON.parse(v);else LOG=JSON.parse(v);local.saveTx();if(ready)render()}done(k)},no)))})}
 function pushCfgIfNew(){getDoc(D("public","cfg")).then(s=>{if(!s.exists())pushCfg()})}
 /* login */
-const em=h("input","f");em.type="email";em.placeholder="অ্যাডমিন email";em.value=localStorage.getItem("jersey_email")||"";$("#apass").parentElement.before(em);
+const em=h("input","f");em.type="email";em.placeholder="অ্যাডমিন email";em.value=localStorage.getItem("jersey_pub_email")||"";$("#apass").parentElement.before(em);
 const fg=h("button","",'পাসওয়ার্ড ভুলে গেছেন?');fg.id="forgot";fg.type="button";$("#apass").parentElement.after(fg);
 fg.onclick=()=>{const m=em.value.trim();if(!m){toast("আগে email লিখুন");return}sendPasswordResetEmail(auth,m).then(()=>toast("রিসেট লিংক email-এ পাঠানো হয়েছে")).catch(()=>toast("পাঠানো যায়নি"))};
 checkPass=async v=>{const email=(auth.currentUser&&auth.currentUser.email)||em.value.trim();
  try{const c=await signInWithEmailAndPassword(auth,email,v);if(c.user.uid!==ADMIN){await signOut(auth);note(false,email);return"এই অ্যাকাউন্ট অ্যাডমিন নয়"}
-  localStorage.setItem("jersey_email",email);if(!ready){note(true,email);await load()}return""}
+  localStorage.setItem("jersey_pub_email",email);if(!ready){note(true,email);await load()}return""}
  catch(e){if(/credential|password|user|too-many/.test(e.code))note(false,email);return e.code==="slow"||e.code==="unavailable"?"ডাটা লোড হয়নি, ইন্টারনেট দেখে আবার চাপুন":e.code==="permission-denied"?"ডাটা পড়ার অনুমতি নেই — Rules দেখুন":e.code==="auth/too-many-requests"?"অনেকবার ভুল হয়েছে, একটু পরে চেষ্টা করুন":e.code==="auth/network-request-failed"?"ইন্টারনেট সংযোগ নেই":"Email বা পাসওয়ার্ড ভুল"}};
 setInterval(()=>{if(!authed&&ready)stop()},1000);
 $("#chgPass").onclick=()=>{const v=$("#newPass").value;if(v.length<8){toast("কমপক্ষে ৮ অক্ষর দিন");return}askPass("পাসওয়ার্ড বদলাবেন?","আগের পাসওয়ার্ড লাগবে।",()=>updatePassword(auth.currentUser,v).then(()=>{$("#newPass").value="";toast("পাসওয়ার্ড বদলানো হয়েছে ✓")}).catch(()=>toast("বদলানো যায়নি")))};
