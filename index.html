@@ -867,6 +867,10 @@ if(u.r&&exOf(u.r)>0){const fb=h("button","btn","↩️ টাকা ফেরত
 if(u.r){const p=h("button","btn sm","🧾 রিসিট দেখুন");p.onclick=async()=>{try{closeSheet();showPv(await makeReceipt(u.r),"receipt",rcptName(u.r))}catch(e){toast("রিসিট তৈরি করা যায়নি")}};sh.appendChild(p)}
 const z=h("button","btn sm ghost","বন্ধ করুন");z.onclick=closeSheet;sh.appendChild(z)}
 function hCard(u){const c=h("button","hc"),m=h("span","hm");c.type="button";m.append(h("b","",u.name),h("small","",[u.v.jname,u.v.num!==undefined?"নং "+u.v.num:"",u.v.size].filter(Boolean).join(" · ")||u.id),h("small","",hState(u)));c.append(h("i","","👤"),m,h("em","","›"));c.onclick=()=>hOpen(u);return c}
+function gOpen(n){const gl=LOG.filter(q=>!logId(q)),sh=sheetBox("⚙️ সেটিংস ও অ্যাডমিন কাজ","নতুন থেকে পুরনো · "+bn(gl.length)+" টি রেকর্ড");
+gl.slice(0,n).forEach(x=>{const c=h("div","hbox");sh.appendChild(c);kv(c,hType(x.d)[1],x.t);kv(c,"বিবরণ",x.d.replace(/^সেটিংস: /,""));kv(c,"ডিভাইস",x.dev?x.dev+" · "+x.did:"পুরোনো লগে নেই");kv(c,"IP",x.ip||"পাওয়া যায়নি")});
+if(gl.length>n){const mb=h("button","btn sm ghost","আরও দেখুন");mb.onclick=()=>{const top=sh.scrollTop;gOpen(n+50);sh.scrollTop=top};sh.appendChild(mb)}
+const z=h("button","btn sm ghost","বন্ধ করুন");z.onclick=closeSheet;sh.appendChild(z)}
 async function makeAuditPdf(){
 try{await document.fonts.load('600 24px "Noto Sans Bengali"',"হিসাব");await document.fonts.load('700 30px "Noto Sans Bengali"',"হিসাব")}catch(e){}
 const lg=await new Promise(r=>{if(!CFG.logo)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=CFG.logo});
@@ -1293,7 +1297,7 @@ $("#back1").onclick=leave;$("#logout").onclick=()=>{authed=false;leave()};
 const F={q:"",st:"all",sl:"all",sz:"all"};
 function filt(box,items,key){chips(box,items,()=>F[key],v=>{F[key]=v;render()})}
 const TABS=["ov","ls","ac","st"];
-function tab(n){TABS.forEach(t=>$("#t_"+t).classList.toggle("hide",t!==n));$$("#aseg button").forEach(b=>b.classList.toggle("on",b.dataset.t===n));$("#apill").style.transform=`translateX(${TABS.indexOf(n)*100}%)`;CURTAB=n;if(!$("#db").classList.contains("hide"))setBg(n);window.scrollTo({top:0})}
+function tab(n){TABS.forEach(t=>$("#t_"+t).classList.toggle("hide",t!==n));$$("#aseg button").forEach(b=>b.classList.toggle("on",b.dataset.t===n));$("#apill").style.transform=`translateX(${TABS.indexOf(n)*100}%)`;CURTAB=n;if(n==="ac")acRender();if(!$("#db").classList.contains("hide"))setBg(n);window.scrollTo({top:0})}
 $$("#aseg button").forEach(b=>b.onclick=()=>tab(b.dataset.t));
 function render(){
   $("#pFull").value=CFG.full;$("#pHalf").value=CFG.half;paysUI();$("#pTeam").value=CFG.team||"";$("#pBatch").value=CFG.batch===undefined?"24":CFG.batch;logoUI();jdUI();
@@ -1689,9 +1693,10 @@ function acRender(){
   if(!ex.length)ec.appendChild(h("div","empty","কোনো খরচ যোগ করা হয়নি"));ex.forEach(t=>ec.appendChild(txRow(t)));box.appendChild(ec);
   const hcard=h("div","card");hcard.appendChild(h("h2","","📥 সব জমা ("+money(T0.ho)+")"));
   if(!ho.length)hcard.appendChild(h("div","empty","কোনো জমা নেওয়া হয়নি"));ho.forEach(t=>hcard.appendChild(txRow(t)));box.appendChild(hcard);
-  const lc=h("div","card"),us=hUsers();lc.appendChild(h("h2","","🕘 History ("+bn(us.length)+")"));
+  const lc=h("div","card"),us=hUsers(),gl=LOG.filter(q=>!logId(q));lc.appendChild(h("h2","","🕘 History ("+bn(us.length)+")"));
   if(us.length){const pb=h("button","btn","🔍 অডিট রিপোর্ট — প্রিভিউ ও PDF ডাউনলোড");pb.style.marginBottom="12px";pb.onclick=()=>openAudit(pb);lc.appendChild(pb)}
-  if(!us.length)lc.appendChild(h("div","empty","এখনো কোনো History নেই"));
+  if(gl.length){const sc=h("button","hc"),m=h("span","hm");sc.type="button";m.append(h("b","","সেটিংস ও অ্যাডমিন কাজ"),h("small","",bn(gl.length)+" টি রেকর্ড"),h("small","","সর্বশেষ: "+gl[0].d.replace(/^সেটিংস: /,"")));sc.append(h("i","","⚙️"),m,h("em","","›"));sc.onclick=()=>gOpen(50);lc.appendChild(sc)}
+  if(!us.length&&!gl.length)lc.appendChild(h("div","empty","এখনো কোনো History নেই"));
   us.slice(0,HN).forEach(u=>lc.appendChild(hCard(u)));
   if(us.length>HN){const mb=h("button","btn sm ghost","আরও দেখুন");mb.onclick=()=>{HN+=30;acRender()};lc.appendChild(mb)}
   box.appendChild(lc);
@@ -1820,7 +1825,7 @@ async function makePdf(mode,DBsrc){
   const groupHead=(z,s,g,cont)=>{const hh=GH-6,amt=g.reduce((t,r)=>t+(+r.amount||0),0);cx.fillStyle=AD?"#1556c4":"#1556c4";cx.beginPath();cx.roundRect(M,y,CW,hh,12);cx.fill();cx.strokeStyle="#d4a531";cx.lineWidth=3;cx.stroke();if(AD){cx.fillStyle="#8ec5ff";cx.beginPath();cx.roundRect(M+4,y+9,4,hh-18,2);cx.fill()}cell("Size "+z+"  ·  "+SL[s]+(cont?"  (চলমান)":""),M,CW-330,y+hh/2,"700 23px "+FONT,"#f8dd8f");cell(g.length+" জন"+(AD?"  ·  ৳"+amt:""),M+CW-330,330,y+hh/2,"600 20px "+FONT,"#ffffff","right");y+=GH};
   const smallHead=()=>{cx.fillStyle=AD?"#1556c4":"#1556c4";cx.beginPath();cx.roundRect(M,y,CW,52,16);cx.fill();cx.strokeStyle="#d4a531";cx.lineWidth=3;cx.stroke();cx.textAlign="left";cx.textBaseline="middle";cx.fillStyle="#f8dd8f";cx.font=TF(28);cx.fillText(TEAM.toUpperCase()+"  ·  "+(AD?"ADMIN REPORT":"ORDER LIST")+" (চলমান)",M+24,y+27);y+=52+14;top=y};
   const brk=()=>{newPage();smallHead();colHead()};
-  const pd=DB.filter(clearOf),up=DB.filter(r=>dueOf(r)>0),sum=a=>r2(a.reduce((t,r)=>t+(+r.amount||0),0));
+  const pd=DB.filter(clearOf),sum=a=>r2(a.reduce((t,r)=>t+(+r.amount||0),0));
   newPage();
   const drawLogo=(lx,ly,s,dark)=>{if(logo){const k=Math.min(s/logo.width,s/logo.height),w=logo.width*k,hh=logo.height*k;cx.save();if(dark){cx.shadowColor="rgba(255,255,255,.6)";cx.shadowBlur=18}else{cx.shadowColor="rgba(10,40,100,.25)";cx.shadowBlur=10;cx.shadowOffsetY=3}cx.drawImage(logo,lx+(s-w)/2,ly+(s-hh)/2,w,hh);cx.restore()}else{cx.fillStyle=dark?"#fff":"#0a6cff";cx.beginPath();cx.roundRect(lx,ly,s,s,s*.24);cx.fill();cx.fillStyle=dark?(AD?"#0b3a91":"#0b3a91"):"#fff";cx.font=TF(Math.round(s*.62));cx.textAlign="center";cx.textBaseline="middle";cx.fillText([...TEAM][0].toUpperCase(),lx+s/2,ly+s/2+3)}};
   const sp="letterSpacing" in cx,NAME=TEAM.toUpperCase(),DT=new Date().toLocaleDateString("en-GB");
@@ -1908,7 +1913,7 @@ async function makePdf(mode,DBsrc){
 function rcptName(r){return((CFG.team||"jersey").replace(/[^\w\u0980-\u09FF \-]/g,"").trim()||"jersey")+"-receipt-"+r.id+".pdf"}
 async function makeReceipt(r){
   try{await document.fonts.load('600 24px "Noto Sans Bengali"','জার্সি');await document.fonts.load('700 24px "Noto Sans Bengali"','জার্সি');await document.fonts.load('80px "Anton"','THUNDER 0123');await document.fonts.load('600 26px "Oswald"','PAYMENT RECEIPT');await document.fonts.load('60px "Racing Sans One"','TEAM 0123')}catch(e){}
-  const KS=partsOf(r),EX=(r.paid&&r.method?50*(KS.length>1?KS.length:2+(r.rcvNum?1:0)+(r.trx?1:0)):0)+(dueOf(r)>0||!r.paid?74:0)+(refOf(r)>0?50:0),W=900,H=1380+EX,FONT='"Noto Sans Bengali",system-ui,sans-serif',TEAM=CFG.team||"Team Jersey";
+  const KS=partsOf(r),EX=(r.paid&&r.method?50*(KS.length>1?KS.length:2+(r.rcvNum?1:0)+(r.trx?1:0)):0)+(dueOf(r)>0||!r.paid?74:0)+(refOf(r)>0?50:0)+(r.pend?74:0),W=900,H=1380+EX,FONT='"Noto Sans Bengali",system-ui,sans-serif',TEAM=CFG.team||"Team Jersey";
   const BN=/[\u0980-\u09FF]/.test(TEAM),TF=px=>BN?`700 ${px}px "Noto Sans Bengali",sans-serif`:`400 ${px}px "Anton","Noto Sans Bengali",sans-serif`;
   const logo=await new Promise(ok=>{if(!CFG.logo)return ok(null);const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=CFG.logo});
   const cv=document.createElement("canvas");cv.width=W;cv.height=H;const cx=cv.getContext("2d");
@@ -1964,6 +1969,7 @@ async function makeReceipt(r){
   y+=14;
   const PT=payText("  |  ");let hasNote=(!paid)&&PT;
   if(hasNote){cx.fillStyle="#ffe3e0";cx.beginPath();cx.roundRect(X+40,y,CWd-80,58,20);cx.fill();T((part?"বাকি ৳"+dueOf(r)+" পাঠান:  ":"পেমেন্ট করুন:  ")+PT,X+CWd/2,y+30,"600 22px "+FONT,"#8f1a12","center",CWd-130);y+=74}
+  if(r.pend){cx.fillStyle="#fff3d6";cx.strokeStyle="#d4a531";cx.lineWidth=2;cx.beginPath();cx.roundRect(X+40,y,CWd-80,58,20);cx.fill();cx.stroke();T("হিসাবের সুবিধার্থে আপনার রেজিস্ট্রেশন পেমেন্ট যাচাই করা হবে",X+CWd/2,y+30,"600 22px "+FONT,"#7a5200","center",CWd-120);y+=74}
   // barcode
   y=Math.max(y,Y+CHd-144);
   let s=0;for(const ch of r.id)s=(s*31+ch.charCodeAt(0))>>>0;
@@ -2088,7 +2094,7 @@ paint();
 const tab=document.getElementById("t_st");if(!tab)return;
 const box=document.createElement("div");box.className="card";box.innerHTML="<h2>💳 পেমেন্ট লোগো</h2>";
 M.slice(0,2).forEach(([cl,n])=>{const l=document.createElement("label"),i=document.createElement("input");l.textContent=n+" লোগো দিন";i.type="file";i.accept="image/*";
-i.onchange=()=>{const f=i.files[0];if(!f)return;const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const k=Math.min(1,160/Math.max(im.width,im.height)),cv=document.createElement("canvas");cv.width=Math.round(im.width*k)||1;cv.height=Math.round(im.height*k)||1;cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);L[cl]=cv.toDataURL("image/png");paint();try{localStorage.setItem(K,JSON.stringify(L));toast(n+" লোগো বসেছে ✓")}catch(e){storeFail()}};im.onerror=()=>toast("ছবিটি পড়া যায়নি");im.src=u};
+i.onchange=()=>{const f=i.files[0];if(!f)return;const im=new Image(),u=URL.createObjectURL(f);im.onload=()=>{const k=Math.min(1,160/Math.max(im.width,im.height)),cv=document.createElement("canvas");cv.width=Math.round(im.width*k)||1;cv.height=Math.round(im.height*k)||1;cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);L[cl]=cv.toDataURL("image/png");paint();try{localStorage.setItem(K,JSON.stringify(L));toast(n+" লোগো বসেছে ✓");logS(n+" পেমেন্ট লোগো বদলানো হয়েছে")}catch(e){storeFail()}};im.onerror=()=>toast("ছবিটি পড়া যায়নি");im.src=u};
 box.append(l,i)});
 tab.appendChild(box);
 })();
@@ -2169,13 +2175,36 @@ lh.className="";lh.textContent="";lh.append(h("i","","🔐"),h("span","","লগ
 [...$("#payM").options].forEach(o=>{if(!["bKash","Nagad","Cash"].includes(o.value))o.remove()});
 function review(){const w=sheetBox("⏳ যাচাই বাকি","Approve করলেই হিসাবে যোগ হবে"),box=h("div");box.style.cssText="max-height:60vh;overflow:auto";w.appendChild(box);
  if(!PEND.size)box.textContent="যাচাই বাকি কোনো আবেদন নেই";
- PEND.forEach((r,id)=>{const c=h("div"),ok=h("button","btn sm","✅ Approve"),no=h("button","btn sm ghost","✕ Reject");c.style.cssText="border:1.5px solid #d4a531;border-radius:14px;padding:12px;margin-bottom:10px;white-space:pre-line";
+ PEND.forEach((r,id)=>{const c=h("div"),op=h("button","btn sm","📄 সব তথ্য ও রিসিট"),ok=h("button","btn sm","✅ Approve"),no=h("button","btn sm ghost","✕ Reject");c.style.cssText="border:1.5px solid #d4a531;border-radius:14px;padding:12px;margin-bottom:10px;white-space:pre-line;cursor:pointer";
   c.textContent="#"+r.num+" · "+r.name+" · "+r.phone+"\n"+r.jname+" · "+SL[r.sleeve]+" "+r.size+" · "+money(r.amount)+"\n"+(r.paid?"দিয়েছে "+money(r.got)+" · "+r.method+" → "+(r.rcvName||"—")+" "+(r.rcvNum||"")+(r.trx?" · TrxID "+r.trx:""):"টাকা দেয়নি")+"\n";
-  ok.onclick=()=>{if(!ready||!PEND.delete(id))return;const x={...r};delete x.pend;DB.push(migr(x));save();logA("অনুমোদন "+id+" · "+x.name);badge();render();closeSheet();review()};
-  no.onclick=()=>{if(!ready)return;if(!no.dataset.c){no.dataset.c=1;no.textContent="আবার চাপুন: মুছে যাবে";return}PEND.delete(id);write([[D("regs",id),null],[D("nums",r.num),null]]);logS("আবেদন বাতিল "+id+" · "+r.name);saveTx();badge();closeSheet();review()};
-  c.append(ok,no);box.appendChild(c)})}
+  op.style.cssText="display:block;width:100%;margin:6px 0 8px";op.onclick=()=>pendOpen(id);c.onclick=e=>{if(!e.target.closest("button"))pendOpen(id)};
+  ok.onclick=()=>{if(!ready)return;approve(id);closeSheet();review()};
+  no.onclick=()=>{if(!ready)return;if(!no.dataset.c){no.dataset.c=1;no.textContent="আবার চাপুন: মুছে যাবে";return}reject(id);closeSheet();review()};
+  c.append(op,ok,no);box.appendChild(c)})}
+function approve(id){const r=PEND.get(id);if(!ready||!r)return false;PEND.delete(id);badge();if(DB.some(q=>q.id===id))return false;
+ const x={...r};delete x.pend;DB.push(migr(x));if(UNDO){const u=JSON.parse(UNDO);u.db.push(x);UNDO=S_(u)}save();logA("অনুমোদন "+id+" · "+x.name);render();return true}
+function reject(id){const r=PEND.get(id);if(!ready||!r)return false;PEND.delete(id);badge();if(DB.some(q=>q.id===id))return false;
+ write([[D("regs",id),null],[D("nums",r.num),null]]);logS("আবেদন বাতিল "+id+" · "+r.name);saveTx();render();return true}
+/* file-like full screen view of one pending registration */
+function pendOpen(id){const raw=PEND.get(id);if(!raw){toast("এই আবেদন আর যাচাই বাকি নেই");review();return}
+ const r=migr({...raw});closeSheet();closePv();const pv=$("#pv"),back=()=>{closePv();review()};
+ const bar=h("div","pvbar"),x=h("button","ib","✕");x.setAttribute("aria-label","বন্ধ করুন");x.onclick=back;bar.append(h("b","","রেজিস্ট্রেশন যাচাই"),x);
+ const doc=h("div","pg");doc.style.cssText="box-sizing:border-box;padding:18px 16px 8px;color:#10213f";
+ const hd=h("h2","",r.name),sub=h("p","","রিসিট "+r.id+" · ⏳ যাচাই বাকি");hd.style.cssText="margin:0;overflow-wrap:anywhere";sub.style.margin="4px 0 0";doc.append(hd,sub);
+ const sec=(t,rows)=>{doc.appendChild(h("h3","hsec",t));const b=h("div","hbox");rows.forEach(a=>kv(b,a[0],fv(a[1])));doc.appendChild(b)};
+ sec("রেজিস্ট্রেশনের তথ্য",[[FL.name,r.name],[FL.phone,r.phone],[FL.jname,r.jname],["জার্সি নম্বর",r.num],[FL.sleeve,SL[r.sleeve]],[FL.size,r.size],[FL.date,r.date],["রিসিট নম্বর",r.id]]);
+ sec("পেমেন্টের তথ্য (আবেদনকারীর দেওয়া)",[["মোট মূল্য",money(r.amount)],["টাকা দিয়েছে?",r.paid?"হ্যাঁ":"না"],["দিয়েছে",money(gotOf(r))],["বাকি",money(dueOf(r))]].concat(exOf(r)>0?[["পাবে (বাড়তি দিয়েছে)",money(exOf(r))]]:[],r.paid?[[FL.method,r.method],[FL.rcvName,r.rcvName],[FL.rcvNum,r.rcvNum],[FL.sendNum,r.sendNum],[FL.trx,r.trx]]:[]));
+ const rc=h("div"),wait=h("p","","রিসিট তৈরি হচ্ছে...");wait.style.cssText="color:#fff;text-align:center";rc.appendChild(wait);
+ const act=h("div","pvact"),ok=h("button","pvb","✅ Confirm"),no=h("button","pvb","🗑 Delete"),fab=h("button","fab","⬇  রিসিট ডাউনলোড");act.append(ok,no);fab.disabled=true;
+ ok.onclick=()=>{if(!ready)return;const done=approve(id);closePv();toast(done?"অনুমোদন হয়েছে ✓ হিসাবে যোগ হলো":"এই আবেদন আর যাচাই বাকি নেই");review()};
+ no.onclick=()=>{if(!ready)return;if(!no.dataset.c){no.dataset.c=1;no.textContent="আবার চাপুন: মুছে যাবে";return}const done=reject(id);closePv();toast(done?"আবেদন মুছে ফেলা হয়েছে":"এই আবেদন আর যাচাই বাকি নেই");review()};
+ pv.append(bar,doc,rc,act,fab);pv.classList.remove("hide");pv.scrollTop=0;
+ makeReceipt(r).then(d=>{if(!rc.isConnected)return;const im=h("img","pg");im.alt="পেমেন্ট রিসিট";im.src=d.pages[0].toDataURL("image/png");rc.textContent="";rc.appendChild(im);
+  const fn=rcptName(r),f=pdfFile(d.blob,fn);
+  if(f&&navigator.canShare&&navigator.share&&navigator.canShare({files:[f]})){const sb=h("button","pvb","📤 শেয়ার / সেভ");sb.onclick=async()=>{try{await navigator.share({files:[f],title:fn})}catch(e){if(!e||e.name!=="AbortError")toast("শেয়ার করা যায়নি")}};act.appendChild(sb)}
+  fab.disabled=false;fab.onclick=async()=>{fab.disabled=true;try{const how=await saveBlob(d.blob,fn);toast(how==="cap"?"PDF সেভ হয়েছে ✓":"ডাউনলোড শুরু হয়েছে")}catch(e){toast("ডাউনলোড করা যায়নি")}finally{fab.disabled=false}}
+ }).catch(()=>{if(rc.isConnected)wait.textContent="রিসিট তৈরি করা যায়নি"})}
 pb.onclick=review;
-const mr=makeReceipt;makeReceipt=async r=>{const d=await mr(r);if(r.pend){const cv=d.pages?d.pages[0]:d;if(cv&&cv.getContext){const g=cv.getContext("2d");g.fillStyle="#c27a0a";g.fillRect(0,0,cv.width,cv.height*.05);g.fillStyle="#fff";g.font="700 "+cv.height*.028+"px sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText("⏳ যাচাই বাকি — অনুমোদিত নয়",cv.width/2,cv.height*.025)}}return d};
 /* admin data */
 function stop(){subs.forEach(u=>u());subs=[];if(ready&&!dirty&&navigator.onLine){DB=[];TX=[];LOG=[];UNDO=null;local.save();local.saveTx()}ready=false;CLOUD.clear();PEND.clear();signOut(auth)}
 function load(){return new Promise((ok,no)=>{const got=new Set(),done=k=>{got.add(k);if(got.size<3||ready)return;ready=true;
@@ -2187,7 +2216,7 @@ function load(){return new Promise((ok,no)=>{const got=new Set(),done=k=>{got.ad
   if(first){first=false;const have=new Set(s.docs.map(d=>d.id));if(localStorage.getItem("jersey_cloud"))DB=DB.filter(r=>have.has(r.id))}
   s.docChanges().forEach(c=>{const id=c.doc.id,i=DB.findIndex(r=>r.id===id);
    if(c.type==="removed"){PEND.delete(id);badge();CLOUD.delete(id);if(i>=0)DB.splice(i,1);return}
-   if(c.doc.data().pend){PEND.set(id,c.doc.data());badge();return}const r=migr(c.doc.data()),isNew=!CLOUD.has(id);
+   if(c.doc.data().pend){PEND.set(id,c.doc.data());badge();return}if(PEND.delete(id))badge();const r=migr(c.doc.data()),isNew=!CLOUD.has(id);
    if(i>=0){Object.keys(DB[i]).forEach(k=>delete DB[i][k]);Object.assign(DB[i],r)}else DB.push(r);
    CLOUD.set(id,S_(i>=0?DB[i]:r));
    if(isNew&&ready&&UNDO){const u=JSON.parse(UNDO);if(!u.db.some(x=>x.id===id)){u.db.push(r);UNDO=S_(u)}}});
@@ -2203,7 +2232,7 @@ checkPass=async v=>{const email=(auth.currentUser&&auth.currentUser.email)||em.v
   localStorage.setItem("jersey_email",email);if(!ready){note(true,email);await load()}return""}
  catch(e){if(/credential|password|user|too-many/.test(e.code))note(false,email);return e.code==="slow"||e.code==="unavailable"?"ডাটা লোড হয়নি, ইন্টারনেট দেখে আবার চাপুন":e.code==="permission-denied"?"ডাটা পড়ার অনুমতি নেই — Rules দেখুন":e.code==="auth/too-many-requests"?"অনেকবার ভুল হয়েছে, একটু পরে চেষ্টা করুন":e.code==="auth/network-request-failed"?"ইন্টারনেট সংযোগ নেই":"Email বা পাসওয়ার্ড ভুল"}};
 setInterval(()=>{if(!authed&&ready)stop()},1000);
-$("#chgPass").onclick=()=>{const v=$("#newPass").value;if(v.length<8){toast("কমপক্ষে ৮ অক্ষর দিন");return}askPass("পাসওয়ার্ড বদলাবেন?","আগের পাসওয়ার্ড লাগবে।",()=>updatePassword(auth.currentUser,v).then(()=>{$("#newPass").value="";toast("পাসওয়ার্ড বদলানো হয়েছে ✓")}).catch(()=>toast("বদলানো যায়নি")))};
+$("#chgPass").onclick=()=>{const v=$("#newPass").value;if(v.length<8){toast("কমপক্ষে ৮ অক্ষর দিন");return}askPass("পাসওয়ার্ড বদলাবেন?","আগের পাসওয়ার্ড লাগবে।",()=>updatePassword(auth.currentUser,v).then(()=>{logS("অ্যাডমিন পাসওয়ার্ড বদলানো হয়েছে");$("#newPass").value="";toast("পাসওয়ার্ড বদলানো হয়েছে ✓")}).catch(()=>toast("বদলানো যায়নি")))};
 </script>
 </body>
 </html>
