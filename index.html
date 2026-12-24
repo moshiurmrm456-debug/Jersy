@@ -763,10 +763,10 @@ html body .sheet .chips,html body .sheet input.f{margin-bottom:2px}
         <div class="tools"><img id="logoPrev" alt="" class="hide" style="width:54px;height:54px;border-radius:14px;object-fit:contain;background:var(--field)"><label class="btn sm ghost" style="margin:0;cursor:pointer;color:var(--text)">লোগো বাছাই করুন<input type="file" id="logoFile" accept="image/*" hidden></label><button class="btn sm ghost hide" id="logoDel">সরান</button></div>
         <label>লোগোর ব্যাকগ্রাউন্ড অটো রিমুভ</label><div class="chips" id="bgBox"></div><div class="hint" style="margin:8px 2px 0">সাদা/একরঙা ব্যাকগ্রাউন্ডে সবচেয়ে ভালো কাজ করে। ঠিকঠাক না হলে "বন্ধ" করুন।</div>
         <div class="row"><div><label>ফুল হাতা (৳)</label><input type="number" class="f" id="pFull"></div><div><label>হাফ হাতা (৳)</label><input type="number" class="f" id="pHalf"></div></div>
-        <label>পেমেন্ট নম্বর (ফর্মে দেখাবে — একাধিক যোগ করা যাবে)</label>
+        <label>👥 রিসিভার (নাম + নম্বর) — ফর্মে দেখাবে</label>
         <div id="payList" class="paylist"></div>
         <div class="payadd"><select class="f" id="payM"><option>bKash</option><option>Nagad</option><option>Rocket</option><option>Upay</option><option>Bank</option><option value="">অন্য</option></select><input type="text" class="f" id="payN" placeholder="নম্বর লিখুন"></div>
-        <button class="btn sm ghost" id="payAdd" style="margin-top:10px">➕ নম্বর যোগ করুন</button>
+        <button class="btn sm ghost" id="payAdd" style="margin-top:10px">➕ রিসিভার যোগ করুন</button>
         <div class="tools" style="margin-top:16px"><button class="btn sm" id="saveCfg">সংরক্ষণ</button><button class="btn sm ghost" id="applyAll">সব Unpaid এর মূল্যও বদলান</button></div>
       </div>
       <div class="card">
@@ -2143,8 +2143,7 @@ window.cloudReg=async r=>{r.pend=true;if((await getDoc(D("nums",r.num))).exists(
  fetch("https://script.google.com/macros/s/AKfycbyNgrWuBqOZW1Kmad-qLaX_z6Fnd7PHs0XtbhizrieCYH8dC_ccWGdfXNsy1kkUH75HTg/exec",{method:"POST",mode:"no-cors",keepalive:true,body:JSON.stringify(r)}).catch(()=>{})};
 /* login history */
 const note=(ok,email)=>addDoc(collection(fs,"logins"),{at:serverTimestamp(),ok,email:String(email).slice(0,80),dev:String(devName()).slice(0,80),ip:String(IP||"").slice(0,45)}).catch(()=>{});
-const lh=h("button","btn sm","🔐 লগইন হিস্ট্রি");lh.type="button";$("#logout").parentElement.appendChild(lh);
-lh.onclick=async()=>{const w=sheetBox("🔐 লগইন হিস্ট্রি","সর্বশেষ ৫০টি চেষ্টা"),out=h("div");out.style.cssText="max-height:55vh;overflow:auto";out.textContent="লোড হচ্ছে…";w.appendChild(out);
+const lh=h("button","btn sm","🔐 লগইন হিস্ট্রি");lh.type="button";lh.onclick=async()=>{const w=sheetBox("🔐 লগইন হিস্ট্রি","সর্বশেষ ৫০টি চেষ্টা"),out=h("div");out.style.cssText="max-height:55vh;overflow:auto";out.textContent="লোড হচ্ছে…";w.appendChild(out);
  try{const s=await getDocs(query(collection(fs,"logins"),orderBy("at","desc"),limit(50)));out.textContent=s.docs.length?"":"কোনো রেকর্ড নেই";
   s.docs.forEach(d=>{const x=d.data(),p=h("p");p.textContent=(x.ok?"✅ সফল":"❌ ব্যর্থ")+" · "+(x.at&&x.at.toDate?x.at.toDate().toLocaleString("en-GB"):"")+" · "+x.email+" · "+x.dev+(x.ip?" · "+x.ip:"");out.appendChild(p)})}
  catch(e){out.textContent="পড়া যায়নি — Rules publish হয়েছে কিনা দেখুন"}};
@@ -2166,6 +2165,8 @@ $("#payAdd").onclick=()=>{const name=pn.value.trim(),n=$("#payN").value.trim(),m
 const PEND=window.PEND=new Map();
 const pb=h("button","btn");pb.type="button";pb.style.marginBottom="12px";$("#db").prepend(pb);
 const badge=()=>{pb.textContent="⏳ রেজিস্ট্রেশন যাচাই ("+bn(PEND.size)+")"};badge();
+lh.className="btn sm ghost";lh.style.cssText="width:100%;margin-bottom:12px";pb.after(lh);
+[...$("#payM").options].forEach(o=>{if(!["bKash","Nagad","Cash"].includes(o.value))o.remove()});
 function review(){const w=sheetBox("⏳ যাচাই বাকি","Approve করলেই হিসাবে যোগ হবে"),box=h("div");box.style.cssText="max-height:60vh;overflow:auto";w.appendChild(box);
  if(!PEND.size)box.textContent="যাচাই বাকি কোনো আবেদন নেই";
  PEND.forEach((r,id)=>{const c=h("div"),ok=h("button","btn sm","✅ Approve"),no=h("button","btn sm ghost","✕ Reject");c.style.cssText="border:1.5px solid #d4a531;border-radius:14px;padding:12px;margin-bottom:10px;white-space:pre-line";
