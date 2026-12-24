@@ -2163,9 +2163,9 @@ $("#payAdd").onclick=()=>{const name=pn.value.trim(),n=$("#payN").value.trim(),m
  pays().push({m:k,n,name});logS("রিসিভার যোগ: "+name+" "+k+" "+n);saveCfg();pn.value=$("#payN").value="";initForm();paysUI();toast("যোগ হয়েছে ✓")};
 /* approval: pending entries stay outside DB, so no total can include them */
 const PEND=window.PEND=new Map();
-const pb=h("button","btn");pb.type="button";pb.style.marginBottom="12px";$("#db").prepend(pb);
-const badge=()=>{pb.textContent="⏳ রেজিস্ট্রেশন যাচাই ("+bn(PEND.size)+")"};badge();
-lh.className="btn sm ghost";lh.style.cssText="width:100%;margin-bottom:12px";pb.after(lh);
+const pb=h("button"),pl=h("span"),qa=$(".qa");pb.type="button";pb.append(h("i","","⏳"),pl);qa.style.gridTemplateColumns="repeat(3,1fr)";qa.appendChild(pb);
+const badge=()=>{pl.textContent="যাচাই ("+bn(PEND.size)+")"};badge();
+lh.className="";lh.textContent="";lh.append(h("i","","🔐"),h("span","","লগইন হিস্ট্রি"));qa.appendChild(lh);
 [...$("#payM").options].forEach(o=>{if(!["bKash","Nagad","Cash"].includes(o.value))o.remove()});
 function review(){const w=sheetBox("⏳ যাচাই বাকি","Approve করলেই হিসাবে যোগ হবে"),box=h("div");box.style.cssText="max-height:60vh;overflow:auto";w.appendChild(box);
  if(!PEND.size)box.textContent="যাচাই বাকি কোনো আবেদন নেই";
