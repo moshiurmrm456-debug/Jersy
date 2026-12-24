@@ -1229,7 +1229,7 @@ $("#submit").onclick=()=>{
   if(!phoneOk(phone))e=bad("phone","সঠিক মোবাইল নম্বর দিন");
   if(!jn)e=bad("jname","জার্সির নাম আবশ্যক");
   if(num===""||+num<0||+num>99||!Number.isInteger(+num))e=bad("jnum","০–৯৯ এর মধ্যে দিন");
-  else if(DB.some(r=>+r.num===+num))e=bad("jnum","এই নম্বর নেওয়া হয়ে গেছে");
+  else if(IS_ADMIN&&DB.some(r=>+r.num===+num))e=bad("jnum","এই নম্বর নেওয়া হয়ে গেছে");
   if(!S.sleeve){$("#e_sleeve").textContent="হাতা বাছাই করুন";e=true}
   if(!S.size){$("#e_size").textContent="সাইজ বাছাই করুন";e=true}
   if(S.paid===""){$("#e_paid").textContent="একটি অপশন বাছাই করুন";e=true}
