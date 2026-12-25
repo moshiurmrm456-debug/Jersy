@@ -2220,7 +2220,8 @@ const DRAFT=new Map();
 function payCtl(id,r,done){
  const box=h("div"),note=h("p"),act=h("div"),ok=h("button","pvb","✅ Accept"),no=h("button","pvb","✖ Cancel");
  const L=(CFG.pays||[]).filter(p=>p.name).map(p=>({name:p.name,num:p.n||"",method:kind(p.m)})).filter(p=>p.method);
- let cur=r.paid&&r.rcvName?L.findIndex(p=>p.method===r.method&&p.num===(r.rcvNum||"")):-1;
+ [...new Set((CFG.pays||[]).map(p=>p.name).filter(Boolean))].forEach(name=>{if(!L.some(p=>p.method==="Cash"&&p.name===name))L.push({name,num:"",method:"Cash"})});
+ let cur=r.paid&&r.rcvName?L.findIndex(p=>p.method===r.method&&p.num===(r.rcvNum||"")&&(p.method!=="Cash"||p.name===r.rcvName)):-1;
  if(cur<0&&r.paid&&r.rcvName&&r.method){L.push({name:r.rcvName,num:r.rcvNum||"",method:r.method});cur=L.length-1}
  const d=DRAFT.get(id)||{got:gotOf(r)||"",rcv:cur<0?"":String(cur)};
  const amt=h("input","f"),sel=h("select","f");amt.type="number";amt.inputMode="decimal";amt.value=d.got;
