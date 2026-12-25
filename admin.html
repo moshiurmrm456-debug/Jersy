@@ -2157,8 +2157,11 @@ const lh=h("button","btn sm","🔐 লগইন হিস্ট্রি");lh.ty
 const pick=h("select","f");pick.id="rcvPick";$("#method").before(pick);
 const kind=m=>/bkash/i.test(m)?"bKash":/nagad/i.test(m)?"Nagad":/cash/i.test(m)?"Cash":"";
 function fillPick(){const L=(CFG.pays||[]).filter(p=>p.name),old=pick.value;pick.textContent="";pick.classList.toggle("hide",!L.length);
- [["","👤 কাকে টাকা দিয়েছেন? বেছে নিন"],...L.map(p=>[p.name+"|"+p.n+"|"+kind(p.m),p.name+" · "+(p.n||"হাতে হাতে")+" · "+(kind(p.m)||p.m)]),["x","অন্য কেউ (নিজে লিখব)"]].forEach(([v,t])=>{const o=h("option","",t);o.value=v;pick.appendChild(o)});pick.value=old;if(pick.selectedIndex<0)pick.value=""}
-pick.onchange=()=>{const[n,u,k]=pick.value.split("|"),set=pick.value&&pick.value!=="x";if(k){S.method=k;payUI();$$("#method .chip").forEach(c=>c.classList.toggle("on",c.textContent===k))}
+ [["","👤 কাকে টাকা দিয়েছেন? বেছে নিন"],...L.map(p=>[p.name+"|"+p.n+"|"+kind(p.m),(p.n||"হাতে হাতে")+" ("+p.name+") · "+(kind(p.m)||p.m)]),["x","অন্য কেউ (নিজে লিখব)"]].forEach(([v,t])=>{const o=h("option","",t);o.value=v;pick.appendChild(o)});pick.value=old;if(pick.selectedIndex<0)pick.value=""}
+const fullPick=()=>[...pick.options].forEach(o=>{if(o.dataset.full){o.textContent=o.dataset.full;delete o.dataset.full}});
+pick.onfocus=pick.onpointerdown=fullPick;
+pick.onchange=()=>{fullPick();const so=pick.options[pick.selectedIndex];if(so&&so.value&&so.value!=="x"){so.dataset.full=so.textContent;so.textContent=so.value.split("|")[1]||"হাতে হাতে";pick.blur()}
+ const[n,u,k]=pick.value.split("|"),set=pick.value&&pick.value!=="x";if(k){S.method=k;payUI();$$("#method .chip").forEach(c=>c.classList.toggle("on",c.textContent===k))}
  $("#rcvName").value=set?n:"";$("#rcvNum").value=set?u:"";$("#rcvName").readOnly=$("#rcvNum").readOnly=!!set};
 const init0=initForm;initForm=(...a)=>{init0(...a);fillPick()};fillPick();
 $("#again").addEventListener("click",()=>{pick.value="";$("#rcvName").readOnly=$("#rcvNum").readOnly=false});
@@ -2170,22 +2173,40 @@ $("#payAdd").onclick=()=>{const name=pn.value.trim(),n=$("#payN").value.trim(),m
 /* approval: pending entries stay outside DB, so no total can include them */
 const PEND=window.PEND=new Map();
 const pb=h("button"),pl=h("span"),qa=$(".qa");pb.type="button";pb.append(h("i","","⏳"),pl);qa.style.gridTemplateColumns="repeat(3,1fr)";qa.appendChild(pb);
-const badge=()=>{pl.textContent="যাচাই ("+bn(PEND.size)+")"};badge();
+const badge=()=>{let t=0;PEND.forEach(r=>t+=+gotOf(migr({...r}))||0);pl.textContent="যাচাই ("+bn(PEND.size)+")"+(t?" · "+money(t):"")};badge();
 lh.className="";lh.textContent="";lh.append(h("i","","🔐"),h("span","","লগইন হিস্ট্রি"));qa.appendChild(lh);
 [...$("#payM").options].forEach(o=>{if(!["bKash","Nagad","Cash"].includes(o.value))o.remove()});
 function review(){const pv=$("#pv"),top=pv.classList.contains("hide")?0:pv.scrollTop;closeSheet();closePv();
  const bar=h("div","pvbar"),x=h("button","ib","✕");x.setAttribute("aria-label","বন্ধ করুন");x.onclick=closePv;bar.append(h("b","","যাচাই বাকি · "+bn(PEND.size)+" জন"),x);pv.appendChild(bar);
  if(!PEND.size){const e=h("p","","যাচাই বাকি কোনো আবেদন নেই");e.style.cssText="color:#fff;text-align:center";pv.appendChild(e)}
- PEND.forEach((raw,id)=>{const r=migr({...raw}),c=pendDoc(r),act=h("div"),ok=h("button","pvb","✅ Accept"),no=h("button","pvb","🗑 Delete"),rc=h("button","pvb","📄 রিসিট");
-  act.style.cssText="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:4px 0 10px";
-  ok.onclick=()=>{if(!ready)return;const done=approve(id);toast(done?"অনুমোদন হয়েছে ✓ হিসাবে যোগ হলো":"এই আবেদন আর যাচাই বাকি নেই");review()};
-  no.onclick=()=>{if(!ready)return;if(!no.dataset.c){no.dataset.c=1;no.textContent="আবার চাপুন: মুছে যাবে";return}const done=reject(id);toast(done?"আবেদন মুছে ফেলা হয়েছে":"এই আবেদন আর যাচাই বাকি নেই");review()};
-  rc.onclick=()=>pendOpen(id);act.append(ok,no,rc);c.appendChild(act);c.style.marginBottom="16px";pv.appendChild(c)});
+ PEND.forEach((raw,id)=>{const r=migr({...raw}),c=pendDoc(r),rc=h("button","pvb","📄 রিসিট");
+  rc.onclick=()=>pendOpen(id);c.append(payCtl(id,r,review),rc);c.style.marginBottom="16px";pv.appendChild(c)});
  pv.classList.remove("hide");pv.scrollTop=top}
-function approve(id){const r=PEND.get(id);if(!ready||!r)return false;PEND.delete(id);badge();if(DB.some(q=>q.id===id))return false;
- const x={...r};delete x.pend;DB.push(migr(x));if(UNDO){const u=JSON.parse(UNDO);u.db.push(x);UNDO=S_(u)}save();logA("অনুমোদন "+id+" · "+x.name);render();return true}
+function approve(id,pay){const r=PEND.get(id);if(!ready||!r||!pay)return false;PEND.delete(id);badge();if(DB.some(q=>q.id===id))return false;
+ const x={...r};delete x.pend;delete x.inst;Object.assign(x,{paid:true,got:pay.got,method:pay.method,rcvName:canonName(pay.name,pay.num),rcvNum:pay.num});if(pay.method==="Cash"){x.sendNum="";x.trx=""}DB.push(migr(x));if(UNDO){const u=JSON.parse(UNDO);u.db.push(x);UNDO=S_(u)}save();logA("অনুমোদন "+id+" · "+x.name);render();return true}
 function reject(id){const r=PEND.get(id);if(!ready||!r)return false;PEND.delete(id);badge();if(DB.some(q=>q.id===id))return false;
  write([[D("regs",id),null],[D("nums",r.num),null]]);logS("আবেদন বাতিল "+id+" · "+r.name);saveTx();render();return true}
+const DRAFT=new Map();
+function payCtl(id,r,done){
+ const box=h("div"),note=h("p"),act=h("div"),ok=h("button","pvb","✅ Accept"),no=h("button","pvb","✖ Cancel");
+ const L=(CFG.pays||[]).filter(p=>p.name).map(p=>({name:p.name,num:p.n||"",method:kind(p.m)})).filter(p=>p.method);
+ let cur=r.paid&&r.rcvName?L.findIndex(p=>p.method===r.method&&p.num===(r.rcvNum||"")):-1;
+ if(cur<0&&r.paid&&r.rcvName&&r.method){L.push({name:r.rcvName,num:r.rcvNum||"",method:r.method});cur=L.length-1}
+ const d=DRAFT.get(id)||{got:gotOf(r)||"",rcv:cur<0?"":String(cur)};
+ const amt=h("input","f"),sel=h("select","f");amt.type="number";amt.inputMode="decimal";amt.value=d.got;
+ [["","বেছে নিন"],...L.map((p,i)=>[String(i),(p.num||"হাতে হাতে")+" ("+p.name+") · "+p.method])].forEach(([v,t])=>{const o=h("option","",t);o.value=v;sel.appendChild(o)});sel.value=d.rcv;if(sel.selectedIndex<0)sel.value="";
+ const nm=h("input","f");nm.readOnly=true;nm.placeholder="রিসিভারের নাম";
+ const fullPick=()=>[...sel.options].forEach(o=>{if(o.dataset.full){o.textContent=o.dataset.full;delete o.dataset.full}});
+ const shortPick=()=>{fullPick();const p=sel.value===""?null:L[+sel.value],so=sel.options[sel.selectedIndex];nm.value=p?p.name:"";if(p){so.dataset.full=so.textContent;so.textContent=p.num||"হাতে হাতে"}};
+ sel.onfocus=sel.onpointerdown=fullPick;
+ const check=()=>{DRAFT.set(id,{got:amt.value,rcv:sel.value});const g=r2(+amt.value||0),left=r2((+r.amount||0)-g),m=left>0?"বাকি "+money(left)+" — পুরো টাকা না এলে Accept হবে না":!sel.value?"কাকে দিয়েছে বেছে নিন":"";ok.disabled=!!m;ok.style.opacity=m?".45":"1";note.textContent=m||"✓ Accept করলে কোনো বাকি থাকবে না"};
+ amt.oninput=check;sel.onchange=()=>{shortPick();sel.blur();check()};sel.onblur=shortPick;shortPick();
+ box.append(h("h3","hsec","যাচাই করে পূরণ করুন"),h("label","","কত টাকা পেয়েছেন (৳)"),amt,h("label","","কাকে দিয়েছে (নম্বর)"),sel,h("label","","রিসিভারের নাম"),nm,note);
+ act.style.cssText="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:4px 0 10px";
+ [[ok,"#15803d"],[no,"#dc2626"]].forEach(([b,c])=>{b.style.setProperty("background",c,"important");b.style.setProperty("border-color",c,"important");b.style.setProperty("color","#fff","important")});
+ ok.onclick=()=>{if(!ready||ok.disabled)return;const p=L[+sel.value],res=approve(id,{got:r2(+amt.value),method:p.method,name:p.name,num:p.num});DRAFT.delete(id);toast(res?"অনুমোদন হয়েছে ✓ হিসাবে যোগ হলো":"এই আবেদন আর যাচাই বাকি নেই");done()};
+ no.onclick=()=>{if(!ready)return;if(!no.dataset.c){no.dataset.c=1;no.textContent="আবার চাপুন: বাতিল হবে";return}const res=reject(id);DRAFT.delete(id);toast(res?"আবেদন বাতিল হয়েছে":"এই আবেদন আর যাচাই বাকি নেই");done()};
+ act.append(ok,no);box.append(act);check();return box}
 function pendDoc(r){
  const doc=h("div","pg");doc.style.cssText="box-sizing:border-box;padding:18px 16px 8px;color:#10213f";
  const hd=h("h2","",r.name),sub=h("p","","রিসিট "+r.id+" · ⏳ যাচাই বাকি");hd.style.cssText="margin:0;overflow-wrap:anywhere";sub.style.margin="4px 0 0";doc.append(hd,sub);
@@ -2199,9 +2220,8 @@ function pendOpen(id){const raw=PEND.get(id);if(!raw){toast("এই আবেদ
  const bar=h("div","pvbar"),x=h("button","ib","✕");x.setAttribute("aria-label","বন্ধ করুন");x.onclick=back;bar.append(h("b","","রেজিস্ট্রেশন যাচাই"),x);
  const doc=pendDoc(r);
  const rc=h("div"),wait=h("p","","রিসিট তৈরি হচ্ছে...");wait.style.cssText="color:#fff;text-align:center";rc.appendChild(wait);
- const act=h("div","pvact"),ok=h("button","pvb","✅ Confirm"),no=h("button","pvb","🗑 Delete"),fab=h("button","fab","⬇  রিসিট ডাউনলোড");act.append(ok,no);fab.disabled=true;
- ok.onclick=()=>{if(!ready)return;const done=approve(id);closePv();toast(done?"অনুমোদন হয়েছে ✓ হিসাবে যোগ হলো":"এই আবেদন আর যাচাই বাকি নেই");review()};
- no.onclick=()=>{if(!ready)return;if(!no.dataset.c){no.dataset.c=1;no.textContent="আবার চাপুন: মুছে যাবে";return}const done=reject(id);closePv();toast(done?"আবেদন মুছে ফেলা হয়েছে":"এই আবেদন আর যাচাই বাকি নেই");review()};
+ const act=h("div","pvact"),fab=h("button","fab","⬇  রিসিট ডাউনলোড");fab.disabled=true;
+ doc.appendChild(payCtl(id,r,()=>{closePv();review()}));
  pv.append(bar,doc,rc,act,fab);pv.classList.remove("hide");pv.scrollTop=0;
  makeReceipt(r).then(d=>{if(!rc.isConnected)return;const im=h("img","pg");im.alt="পেমেন্ট রিসিট";im.src=d.pages[0].toDataURL("image/png");rc.textContent="";rc.appendChild(im);
   const fn=rcptName(r),f=pdfFile(d.blob,fn);

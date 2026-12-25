@@ -1154,7 +1154,7 @@ function initForm(){
   chips($("#sleeve"),sleeveItems(),()=>S.sleeve,v=>{S.sleeve=v;$("#e_sleeve").textContent="";calc()});
   chips($("#size"),SIZES.map(v=>({v,l:v})),()=>S.size,v=>{S.size=v;$("#e_size").textContent="";calc()});
   $$("#paid .chip").forEach(c=>c.onclick=()=>{$$("#paid .chip").forEach(x=>x.classList.remove("on"));c.classList.add("on");S.paid=c.dataset.v;$("#e_paid").textContent="";payUI()});
-  bannerUI();const n=$("#payNote");const pt=payText();n.textContent=pt?"📲 "+pt.replace(/\n/g,"   ·   "):"";n.classList.toggle("hide",!pt);
+  bannerUI();const n=$("#payNote");n.classList.add("hide");
   calc();
 }
 function calc(){
@@ -2157,8 +2157,11 @@ const lh=h("button","btn sm","🔐 লগইন হিস্ট্রি");lh.ty
 const pick=h("select","f");pick.id="rcvPick";$("#method").before(pick);
 const kind=m=>/bkash/i.test(m)?"bKash":/nagad/i.test(m)?"Nagad":/cash/i.test(m)?"Cash":"";
 function fillPick(){const L=(CFG.pays||[]).filter(p=>p.name),old=pick.value;pick.textContent="";pick.classList.toggle("hide",!L.length);
- [["","👤 কাকে টাকা দিয়েছেন? বেছে নিন"],...L.map(p=>[p.name+"|"+p.n+"|"+kind(p.m),p.name+" · "+(p.n||"হাতে হাতে")+" · "+(kind(p.m)||p.m)]),["x","অন্য কেউ (নিজে লিখব)"]].forEach(([v,t])=>{const o=h("option","",t);o.value=v;pick.appendChild(o)});pick.value=old;if(pick.selectedIndex<0)pick.value=""}
-pick.onchange=()=>{const[n,u,k]=pick.value.split("|"),set=pick.value&&pick.value!=="x";if(k){S.method=k;payUI();$$("#method .chip").forEach(c=>c.classList.toggle("on",c.textContent===k))}
+ [["","👤 কাকে টাকা দিয়েছেন? বেছে নিন"],...L.map(p=>[p.name+"|"+p.n+"|"+kind(p.m),(p.n||"হাতে হাতে")+" ("+p.name+") · "+(kind(p.m)||p.m)]),["x","অন্য কেউ (নিজে লিখব)"]].forEach(([v,t])=>{const o=h("option","",t);o.value=v;pick.appendChild(o)});pick.value=old;if(pick.selectedIndex<0)pick.value=""}
+const fullPick=()=>[...pick.options].forEach(o=>{if(o.dataset.full){o.textContent=o.dataset.full;delete o.dataset.full}});
+pick.onfocus=pick.onpointerdown=fullPick;
+pick.onchange=()=>{fullPick();const so=pick.options[pick.selectedIndex];if(so&&so.value&&so.value!=="x"){so.dataset.full=so.textContent;so.textContent=so.value.split("|")[1]||"হাতে হাতে";pick.blur()}
+ const[n,u,k]=pick.value.split("|"),set=pick.value&&pick.value!=="x";if(k){S.method=k;payUI();$$("#method .chip").forEach(c=>c.classList.toggle("on",c.textContent===k))}
  $("#rcvName").value=set?n:"";$("#rcvNum").value=set?u:"";$("#rcvName").readOnly=$("#rcvNum").readOnly=!!set};
 const init0=initForm;initForm=(...a)=>{init0(...a);fillPick()};fillPick();
 $("#again").addEventListener("click",()=>{pick.value="";$("#rcvName").readOnly=$("#rcvNum").readOnly=false});
