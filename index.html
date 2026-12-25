@@ -1967,7 +1967,7 @@ async function makeReceipt(r){
     T(a[0],X+56,y+26,"400 24px "+FONT,"#7a5200");T(a[1],X+CWd-56,y+26,"700 27px "+FONT,"#14161f","right",CWd-300);
     if(i<ROWS.length-1){cx.fillStyle="#edf0f7";cx.fillRect(X+56,y+49,CWd-112,1.5)}y+=50});
   y+=14;
-  const PT=payText("  |  ");let hasNote=(!paid)&&PT;
+  const PT="";let hasNote=(!paid)&&PT;
   if(hasNote){cx.fillStyle="#ffe3e0";cx.beginPath();cx.roundRect(X+40,y,CWd-80,58,20);cx.fill();T((part?"বাকি ৳"+dueOf(r)+" পাঠান:  ":"পেমেন্ট করুন:  ")+PT,X+CWd/2,y+30,"600 22px "+FONT,"#8f1a12","center",CWd-130);y+=74}
   if(r.pend){cx.fillStyle="#fff3d6";cx.strokeStyle="#d4a531";cx.lineWidth=2;cx.beginPath();cx.roundRect(X+40,y,CWd-80,58,20);cx.fill();cx.stroke();T("হিসাবের সুবিধার্থে আপনার রেজিস্ট্রেশন পেমেন্ট যাচাই করা হবে",X+CWd/2,y+30,"600 22px "+FONT,"#7a5200","center",CWd-120);y+=74}
   // barcode

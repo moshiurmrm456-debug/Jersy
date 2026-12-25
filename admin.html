@@ -830,7 +830,10 @@ const refOf=r=>r.paid?r2(TX.reduce((s,t)=>s+(t.kind==="refund"&&t.rid===r.id?+t.
 const netOf=r=>r2(gotOf(r)-refOf(r));
 const dueOf=r=>Math.max(0,r2((+r.amount||0)-netOf(r)));
 const exOf=r=>Math.max(0,r2(netOf(r)-(+r.amount||0)));
-const liveRefunds=()=>TX.filter(t=>t.kind==="refund"&&DB.some(r=>r.id===t.rid&&r.paid));
+const gone=()=>TX.filter(t=>t.kind==="cancel"&&t.rec).map(t=>({...t.rec,gone:true}));
+const money_rows=()=>DB.concat(gone());
+const liveRefunds=()=>TX.filter(t=>t.kind==="cancel"?+t.amount>0:t.kind==="refund"&&money_rows().some(r=>r.id===t.rid&&r.paid));
+const incSum=()=>r2(TX.reduce((a,t)=>a+(t.kind==="income"?+t.amount||0:0),0));
 const dxText=(a,g)=>{const d=Math.round((a-g)*100)/100;return d>0?"🔴 বাকি থাকবে "+money(d):d<0?"🟣 পাবে "+money(-d)+" (বাড়তি দিয়েছে)":"✅ ঠিক আছে"};
 function migr(r){if(r.paid===undefined)r.paid=r.status==="Paid";if(r.amount===undefined)r.amount=r.total||0;
   if(r.rcvName===undefined){if(r.method==="Cash"){r.rcvName=String(r.payName||"");r.rcvNum="";r.sendNum=""}else{r.rcvName="";r.rcvNum="";r.sendNum=String(r.payNum||"")}}
@@ -975,7 +978,7 @@ if(u.logs.length)u.logs.slice().reverse().forEach((q,i)=>ev(q,i+1));else{T("ক�
 /* ৭ খরচ ও জমা */
 if(TX.length){sec("৭. খরচ, জমা ও ফেরতের তালিকা","পুরনো থেকে নতুন");
 table([["#",24,50],["তারিখ ও সময়",80,270],["ধরন",370,120],["বিবরণ",500,420],R("টাকা",CW-30,160)],
-TX.slice().sort((x,z)=>ts(x.date)-ts(z.date)).map((t,i)=>[bn(i+1),t.date,t.kind==="handover"?"জমা":t.kind==="refund"?"ফেরত":"খরচ",t.kind==="handover"?(t.who||"")+" → "+(t.to||"অ্যাডমিন"):t.kind==="refund"?(t.who||"তহবিল")+" → "+t.to:t.title+" ("+(t.who||"তহবিল")+")",money(t.amount)]))}
+TX.slice().sort((x,z)=>ts(x.date)-ts(z.date)).map((t,i)=>[bn(i+1),t.date,t.kind==="income"?"আয়":t.kind==="cancel"?"বাতিল":t.kind==="handover"?"জমা":t.kind==="refund"?"ফেরত":"খরচ",t.kind==="handover"?(t.who||"")+" → "+(t.to||"অ্যাডমিন"):t.kind==="income"?t.title:(t.kind==="refund"||t.kind==="cancel")?(t.who||"তহবিল")+" → "+t.to:t.title+" ("+(t.who||"তহবিল")+")",money(t.amount)]))}
 const gl=LOG.filter(q=>!logId(q));if(gl.length){sec("৮. অ্যাডমিন কার্যক্রম","লগইন ও অন্যান্য রেকর্ড, পুরনো থেকে নতুন"+(gl.length>150?" (সর্বশেষ "+bn(150)+" টি)":""));gl.slice(0,150).reverse().forEach((q,i)=>ev(q,i+1))}
 pages.forEach((p,i)=>{c=p.getContext("2d");c.fillStyle=gr(M,0,W-M,0,GOLD,GL);c.fillRect(M,H-78,CW,3);T(TEAM,M,H-44,20,MUTE,600);T("পৃষ্ঠা "+bn(i+1)+" / "+bn(pages.length),W/2,H-44,21,SAP,700,"center");T("অডিট রিপোর্ট",W-M,H-44,20,MUTE,600,"right")});
 const jpgs=pages.map(p=>Uint8Array.from(atob(p.toDataURL("image/jpeg",.92).split(",")[1]),x=>x.charCodeAt(0)));
@@ -1154,7 +1157,7 @@ function initForm(){
   chips($("#sleeve"),sleeveItems(),()=>S.sleeve,v=>{S.sleeve=v;$("#e_sleeve").textContent="";calc()});
   chips($("#size"),SIZES.map(v=>({v,l:v})),()=>S.size,v=>{S.size=v;$("#e_size").textContent="";calc()});
   $$("#paid .chip").forEach(c=>c.onclick=()=>{$$("#paid .chip").forEach(x=>x.classList.remove("on"));c.classList.add("on");S.paid=c.dataset.v;$("#e_paid").textContent="";payUI()});
-  bannerUI();const n=$("#payNote");const pt=payText();n.textContent=pt?"📲 "+pt.replace(/\n/g,"   ·   "):"";n.classList.toggle("hide",!pt);
+  bannerUI();const n=$("#payNote");n.classList.add("hide");
   calc();
 }
 function calc(){
@@ -1313,7 +1316,7 @@ function render(){
   const cap=h("small","","পেমেন্ট সম্পন্ন"),dw=h("div","dw");cap.style.marginTop="4px";dw.append(dn,cap);
   hr.append(l,dw);hc.appendChild(hr);hero.appendChild(hc);
   const st=$("#stats");st.textContent="";
-  [["✅ পেইড",bn(pd.length)+" জন","g"],["⏳ বাকি",bn(up.length)+" জন","r"],["💰 জমা (ফেরত বাদে)",money(DB.reduce((a,r)=>a+netOf(r),0)),"g"],["📌 বাকি আছে",money(DB.reduce((a,r)=>a+dueOf(r),0)),"r"]].concat(DB.some(r=>exOf(r)>0)?[["🟣 বাড়তি দিয়েছে — পাবে",money(DB.reduce((a,r)=>a+exOf(r),0)),"v x"]]:[]).forEach(x=>{const d=h("div","stat "+x[2]);d.append(h("b","",x[1]),h("span","",x[0]));st.appendChild(d)});
+  [["✅ পেইড",bn(pd.length)+" জন","g"],["⏳ বাকি",bn(up.length)+" জন","r"],["💰 জমা (ফেরত বাদে)",money((t=>r2(t.C-t.F))(acTotals())),"g"],["📌 বাকি আছে",money(DB.reduce((a,r)=>a+dueOf(r),0)),"r"]].concat(DB.some(r=>exOf(r)>0)?[["🟣 বাড়তি দিয়েছে — পাবে",money(DB.reduce((a,r)=>a+exOf(r),0)),"v x"]]:[]).forEach(x=>{const d=h("div","stat "+x[2]);d.append(h("b","",x[1]),h("span","",x[0]));st.appendChild(d)});
   filt($("#fSt"),[["all","সব"],["paid","পেইড"],["unpaid","বাকি"]].map(a=>({v:a[0],l:a[1]})),"st");
   filt($("#fSl"),[{v:"all",l:"সব হাতা"},{v:"full",l:"ফুল"},{v:"half",l:"হাফ"}],"sl");
   filt($("#fSz"),[{v:"all",l:"সব সাইজ"},...SIZES.map(v=>({v,l:v}))],"sz");
@@ -1330,6 +1333,7 @@ function render(){
       const it=h("div","it"+(r.paid?"":" un"));it.onclick=()=>edit(r);
       const ck=h("input","ck");ck.type="checkbox";ck.checked=SEL.has(r.id);ck.onclick=e=>e.stopPropagation();ck.onchange=()=>{ck.checked?SEL.add(r.id):SEL.delete(r.id);bulkUI()};
       const i=h("div","i");i.append(h("b","",r.name),h("small","",r.jname+" · "+r.phone+(r.method?" · "+r.method+" → "+(r.rcvName||"?"):"")));
+      const cb=h("button","pp","বাতিল / রিফান্ড");cb.onclick=e=>{e.stopPropagation();cancelSheet(r)};i.appendChild(cb);
       const rt=h("div","rt"),pp=h("button","pp"+(r.paid?(dueOf(r)>0?" part":exOf(r)>0?" ex":""):" n"),r.paid?(dueOf(r)>0?"বাকি ৳"+bn(dueOf(r)):exOf(r)>0?"পাবে ৳"+bn(exOf(r)):"Paid"):"Unpaid");pp.onclick=e=>{e.stopPropagation();if(dueOf(r)>0)settle(r);else if(exOf(r)>0)refundSheet(r);else twoTap(pp,"Unpaid করবেন?",()=>unpay([r]))};
       rt.append(h("b","","৳"+bn(r.amount)),pp);
       it.append(ck,h("div","nb",bn(r.num)),i,rt);list.appendChild(it)})}));
@@ -1341,7 +1345,7 @@ $("#applyAll").onclick=()=>{const fv=$("#pFull").value,hv=$("#pHalf").value,f=+f
 $("#copyCsv").onclick=()=>copy(csvAll());
 /* ---------- management ---------- */
 function snap(){UNDO=JSON.stringify({db:DB,tx:TX});$$("#undo,#acUndo").forEach(e=>e.classList.remove("hide"))}
-$("#undo").onclick=()=>{if(!UNDO)return;{const u=JSON.parse(UNDO);DB=u.db;TX=u.tx||[];if(u.p){[CFG.full,CFG.half]=u.p;saveCfg();initForm()}}UNDO=null;$$("#undo,#acUndo").forEach(e=>e.classList.add("hide"));SEL.clear();save();saveTx();snapAll();logA("Undo: শেষ কাজটি ফিরিয়ে আগের অবস্থায় আনা হয়েছে");render();toast("আগের অবস্থায় ফেরানো হয়েছে ✓")};$("#acUndo").onclick=()=>$("#undo").click();
+$("#undo").onclick=()=>{if(!UNDO)return;{const u=JSON.parse(UNDO);const clash=u.db.find(x=>!DB.some(d=>d.id===x.id)&&[...u.db,...(window.PEND?PEND.values():[])].some(d=>d.id!==x.id&&+d.num===+x.num));if(clash){toast("Undo করা যাবে না — "+clash.num+" নম্বর অন্য কেউ নিয়েছে");return}DB=u.db;TX=u.tx||[];if(u.p){[CFG.full,CFG.half]=u.p;saveCfg();initForm()}}UNDO=null;$$("#undo,#acUndo").forEach(e=>e.classList.add("hide"));SEL.clear();save();saveTx();snapAll();logA("Undo: শেষ কাজটি ফিরিয়ে আগের অবস্থায় আনা হয়েছে");render();toast("আগের অবস্থায় ফেরানো হয়েছে ✓")};$("#acUndo").onclick=()=>$("#undo").click();
 function bulkUI(){const n=SEL.size;$("#bulk").classList.toggle("hide",!n);$("#selN").textContent=bn(n)+" টি সিলেক্টেড"}
 function bulk(fn){snap();DB.forEach(r=>{if(SEL.has(r.id))fn(r)});save();render();toast("আপডেট হয়েছে ✓")}
 function twoTap(b,label,fn){if(!b.dataset.s){b.dataset.s=1;const o=b.textContent;b.textContent=label;setTimeout(()=>{delete b.dataset.s;b.textContent=o},2500);return}delete b.dataset.s;fn()}
@@ -1402,7 +1406,7 @@ $("#selAll").onclick=()=>{VIS.forEach(r=>SEL.add(r.id));render()};
 $("#selNone").onclick=()=>{SEL.clear();render()};
 $("#bPaid").onclick=()=>askPay(DB.filter(r=>SEL.has(r.id)&&!r.paid));
 $("#bUnpaid").onclick=()=>askPass("Unpaid করবেন?","সিলেক্ট করাদের পেমেন্টের তথ্য মুছে যাবে।",()=>unpay(DB.filter(r=>SEL.has(r.id)&&r.paid)));
-$("#bDel").onclick=()=>askPass("ডিলিট করবেন?","সিলেক্ট করা রেজিস্ট্রেশন মুছে যাবে।",()=>{const bk=wouldBreak(()=>{DB=DB.filter(r=>!SEL.has(r.id))});if(bk.length){toast(breakMsg(bk));return}snap();DB.filter(r=>SEL.has(r.id)).forEach(r=>logA("মুছে ফেলা হয়েছে "+r.id+" · "+r.name+" · "+descr(r)));DB=DB.filter(r=>!SEL.has(r.id));SEL.clear();save();render();toast("মুছে ফেলা হয়েছে (Undo করা যাবে)")});
+$("#bDel").onclick=()=>askPass("ডিলিট করবেন?","সিলেক্ট করা রেজিস্ট্রেশন মুছে যাবে। "+delMsg(DB.filter(r=>SEL.has(r.id))),()=>{const bk=wouldBreak(()=>{DB=DB.filter(r=>!SEL.has(r.id))});if(bk.length){toast(breakMsg(bk));return}snap();DB.filter(r=>SEL.has(r.id)).forEach(r=>logA("মুছে ফেলা হয়েছে "+r.id+" · "+r.name+" · "+descr(r)));DB=DB.filter(r=>!SEL.has(r.id));SEL.clear();save();render();toast("মুছে ফেলা হয়েছে (Undo করা যাবে)")});
 $("#rstPay").onclick=()=>askPass("সব পেমেন্ট Reset?","সবাই Unpaid হয়ে যাবে।",()=>unpay(DB.filter(r=>r.paid)));
 $("#bkp").onclick=()=>copy(JSON.stringify({cfg:{full:CFG.full,half:CFG.half,pays:pays(),open:CFG.open,team:CFG.team,batch:CFG.batch,tm:CFG.tm},db:DB,tx:TX,log:LOG}));
 $("#clr").onclick=()=>askPass("⚠️ সব ডাটা Reset","সব রেজিস্ট্রেশন, হিসাব ও History মুছে যাবে। History আর ফেরত আসবে না।",()=>{snap();logA("সব ডাটা Reset ("+DB.length+" রেজিস্ট্রেশন, "+TX.length+" জমা/খরচ)");DB=[];TX=[];LOG=[];snapAll();SEL.clear();save();saveTx();render();toast("ডাটাবেজ রিসেট হয়েছে (Undo করা যাবে)")});
@@ -1417,7 +1421,7 @@ $("#rst").onclick=()=>{
     if(rep){DB=list;if(d.cfg){CFG.full=+d.cfg.full||CFG.full;CFG.half=+d.cfg.half||CFG.half;if(d.cfg.pays)CFG.pays=d.cfg.pays;else if(d.cfg.note)CFG.pays=[{m:"",n:d.cfg.note}];if(d.cfg.team!==undefined)CFG.team=d.cfg.team;if(d.cfg.batch!==undefined)CFG.batch=d.cfg.batch;if(d.cfg.tm)CFG.tm=d.cfg.tm;if(d.cfg.open!==undefined)CFG.open=d.cfg.open;saveCfg();initForm()}}
     else{const ids=new Set(DB.map(x=>x.id));list.forEach(x=>{if(!ids.has(x.id))DB.push(x)})}
     if(rep)TX=[];if(d&&Array.isArray(d.log)){const k=q=>q.t+"|"+q.d,have=new Set(LOG.map(k));LOG=rep?d.log.slice():LOG.concat(d.log.filter(q=>!have.has(k(q))))}
-    if(d&&Array.isArray(d.tx)){if(rep)TX=d.tx;else{const ti=new Set(TX.map(x=>x.id));d.tx.forEach(x=>{if(!ti.has(x.id))TX.push(x)})}}logA("Restore ("+(rep?"রিপ্লেস":"মার্জ")+") · "+list.length+" রেজিস্ট্রেশন");saveTx();SEL.clear();save();closeSheet();render();const du=[...new Set(DB.filter((x,i)=>DB.findIndex(y=>+y.num===+x.num)!==i).map(x=>x.num))];toast(du.length?"⚠️ Restore হয়েছে, কিন্তু ডুপ্লিকেট জার্সি নম্বর: "+du.join(", "):"Restore সম্পন্ন ✓");
+    if(d&&Array.isArray(d.tx)){if(rep)TX=d.tx;else{const ti=new Set(TX.map(x=>x.id));d.tx.forEach(x=>{if(!ti.has(x.id))TX.push(x)})}}if(!rep){const cx=new Set(TX.filter(t=>t.kind==="cancel").map(t=>t.rid));DB=DB.filter(r=>!cx.has(r.id))}logA("Restore ("+(rep?"রিপ্লেস":"মার্জ")+") · "+list.length+" রেজিস্ট্রেশন");saveTx();SEL.clear();save();closeSheet();render();const du=[...new Set(DB.filter((x,i)=>DB.findIndex(y=>+y.num===+x.num)!==i).map(x=>x.num))];toast(du.length?"⚠️ Restore হয়েছে, কিন্তু ডুপ্লিকেট জার্সি নম্বর: "+du.join(", "):"Restore সম্পন্ন ✓");
     const bad=[...negNames(),...DB.filter(r=>netOf(r)<-0.005).map(r=>r.name+" ("+r.id+")")];
     if(bad.length){const w=sheetBox("⚠️ হিসাবে গরমিল","এদের হিসাব মাইনাস হয়েছে: "+bad.join(", ")+"। দরকার হলে Undo করুন বা সংশ্লিষ্ট এন্ট্রি ঠিক করুন।"),z=h("button","btn sm","বুঝেছি");z.onclick=closeSheet;w.appendChild(z)}};
   m.onclick=()=>go(false);rp.onclick=()=>askPass("ডাটা রিপ্লেস করবেন?","এখনকার সব ডাটা বদলে যাবে।",()=>go(true))};
@@ -1449,7 +1453,7 @@ function edit(r){rcvListUI();
   chips(b4,[{v:"",l:"—"},{v:"bKash",l:"bKash",c:"pm-b"},{v:"Nagad",l:"Nagad",c:"pm-n"},{v:"Cash",l:"Cash",c:"pm-c"}],()=>M.method,v=>{M.method=v;showF()});showF();
   const t=h("div","tools");t.style.marginTop="18px";
   const sv=h("button","btn sm","সংরক্ষণ"),cn=h("button","btn sm ghost","বাতিল");t.append(sv,cn);
-  if(r){const dl=h("button","btn sm danger","🗑 মুছুন");dl.style.marginLeft="auto";dl.onclick=()=>askPass("ডিলিট করবেন?",r.name+" ("+r.id+") মুছে যাবে।",()=>{const bk=wouldBreak(()=>{DB=DB.filter(x=>x.id!==r.id)});if(bk.length){toast(breakMsg(bk));return}r=DB.find(x=>x.id===r.id)||r;snap();logA("মুছে ফেলা হয়েছে "+r.id+" · "+r.name+" · "+descr(r));DB=DB.filter(x=>x.id!==r.id);SEL.delete(r.id);save();closeSheet();render();toast("মুছে ফেলা হয়েছে (Undo করা যাবে)")});t.append(dl);const rb=h("button","btn sm ghost","🧾 রিসিট");rb.onclick=async()=>{closeSheet();try{showPv(await makeReceipt(r),"receipt",rcptName(r))}catch(e){toast("রিসিট তৈরি করা যায়নি")}};t.insertBefore(rb,dl)}
+  if(r){const dl=h("button","btn sm danger","🗑 মুছুন");dl.style.marginLeft="auto";dl.onclick=()=>askPass("ডিলিট করবেন?",r.name+" ("+r.id+") মুছে যাবে। "+delMsg([r]),()=>{const bk=wouldBreak(()=>{DB=DB.filter(x=>x.id!==r.id)});if(bk.length){toast(breakMsg(bk));return}r=DB.find(x=>x.id===r.id)||r;snap();logA("মুছে ফেলা হয়েছে "+r.id+" · "+r.name+" · "+descr(r));DB=DB.filter(x=>x.id!==r.id);SEL.delete(r.id);save();closeSheet();render();toast("মুছে ফেলা হয়েছে (Undo করা যাবে)")});t.append(dl);const rb=h("button","btn sm ghost","🧾 রিসিট");rb.onclick=async()=>{closeSheet();try{showPv(await makeReceipt(r),"receipt",rcptName(r))}catch(e){toast("রিসিট তৈরি করা যায়নি")}};t.insertBefore(rb,dl)}
   sh.appendChild(t);
   cn.onclick=closeSheet;
   sv.onclick=()=>{
@@ -1479,7 +1483,7 @@ function edit(r){rcvListUI();
 /* ---------- হিসাব / accounts ---------- */
 const money=n=>"৳"+bn(Math.round((+n||0)*100)/100);
 const descr=x=>(x.paid?"Paid ৳"+gotOf(x)+" ("+x.method+" → "+(x.rcvName||"?")+")":"Unpaid")+" · মূল্য ৳"+x.amount;
-const txd=t=>(t.kind==="handover"?"জমা":t.kind==="refund"?"ফেরত "+t.rid:"খরচ")+" "+t.id+" · "+(t.who||"তহবিল")+" · ৳"+t.amount;
+const txd=t=>(t.kind==="income"?"আয়":t.kind==="cancel"?"বাতিল "+t.rid:t.kind==="handover"?"জমা":t.kind==="refund"?"ফেরত "+t.rid:"খরচ")+" "+t.id+" · "+(t.who||"তহবিল")+" · ৳"+t.amount;
 const AC={open:new Set()};
 function clearPay(r){if(TX.some(t=>t.kind==="refund"&&t.rid===r.id)){TX=TX.filter(t=>!(t.kind==="refund"&&t.rid===r.id))}delete r.inst;r.paid=false;r.got=0;r.method="";r.rcvName="";r.rcvNum="";r.sendNum="";r.trx=""}
 const negNames=()=>new Set(acTotals().R.filter(a=>a.bal<-0.005).map(a=>a.name).concat(acTotals().P<-0.005?["অ্যাডমিন তহবিল"]:[]));
@@ -1502,7 +1506,7 @@ function sameRcv(a,b){
 function rcvClusters(extra){
   const items=[],seen=new Map();
   const add=(name,num,w)=>{name=String(name||"").trim().replace(/\s+/g," ");if(!name)return null;const k=rk(name)+"|"+(num||"");let it=seen.get(k);if(!it){it={name:name,num:num||"",sk:rnorm(name)||rk(name),w:0};seen.set(k,it);items.push(it)}it.w+=w;return it};
-  DB.forEach(r=>partsOf(r).forEach(p=>add(p.rcvName,p.rcvNum,1)));TX.forEach(t=>add(t.who,"",.01));
+  money_rows().forEach(r=>partsOf(r).forEach(p=>add(p.rcvName,p.rcvNum,1)));TX.forEach(t=>add(t.who,"",.01));
   if(extra)add(extra.name,extra.num,.001);
   const par=items.map((_,i)=>i),f=i=>par[i]===i?i:(par[i]=f(par[i]));
   for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++)if(sameRcv(items[i],items[j]))par[f(i)]=f(j);
@@ -1579,6 +1583,26 @@ function settle(r){
     save();closeSheet();render();toast("টাকা জমা হয়েছে ✓ "+(dueOf(r)>0?"বাকি "+money(dueOf(r)):"সব পরিশোধ"));
     try{showPv(await makeReceipt(r),"receipt",rcptName(r))}catch(e){toast("রিসিট তৈরি করা যায়নি")}};
 }
+function newTx(o){return{id:"TX"+Date.now().toString(36).toUpperCase().slice(-6),date:new Date().toLocaleString("en-GB"),who:"",to:"",title:"",note:"",...o}}
+function sheetBtns(sh,label,fn){const t=h("div","tools"),ok=h("button","btn sm",label),c=h("button","btn sm ghost","ফিরে যান");t.style.marginTop="14px";ok.onclick=fn;c.onclick=closeSheet;t.append(ok,c);sh.appendChild(t)}
+function incomeSheet(){const sh=sheetBox("💰 অন্যান্য আয়","স্পনসর / ডোনেশন — অ্যাডমিন তহবিলে যোগ হবে"),T={amount:"",title:"",note:""};
+ fld(sh,"💵 টাকার পরিমাণ (৳)","number","0","",v=>T.amount=v);fld(sh,"কার কাছ থেকে / বিবরণ","text","যেমন: স্পনসর","",v=>T.title=v);fld(sh,"নোট (ঐচ্ছিক)","text","","",v=>T.note=v);
+ sheetBtns(sh,"সংরক্ষণ",()=>{const amt=r2(+T.amount||0);if(!(amt>0)||!T.title.trim()){toast("টাকা ও বিবরণ দিন");return}snap();const x=newTx({kind:"income",amount:amt,title:T.title.trim(),note:T.note.trim()});TX.push(x);logA("যোগ করা হলো: "+txd(x)+" · "+x.title);saveTx();closeSheet();render();toast("সংরক্ষিত ✓")})}
+function cancelSheet(r){const t0=acTotals(),R=t0.R.filter(a=>!a.none),paid=Math.max(0,netOf(r)),own=R.find(a=>a.rows.some(x=>x.id===r.id));
+ const sh=sheetBox("🚫 বাতিল / রিফান্ড",r.name+" ("+r.id+") · জমা "+money(paid)),T={who:own&&own.bal>=paid?own.key:"",amount:String(paid),note:""};
+ sh.appendChild(h("label","","💼 কে টাকা ফেরত দিচ্ছে"));const bw=h("div","chips"),warn=h("p");sh.appendChild(bw);
+ const check=()=>{const a=R.find(x=>x.key===T.who),av=a?a.bal:t0.P,amt=r2(+T.amount||0);warn.textContent=amt>av+0.005?"⚠️ "+(a?a.name+" এর হাতে":"Admin Fund-এ")+" আছে "+money(av)+(a?" — Admin Fund বেছে নিন":" — যথেষ্ট টাকা নেই"):""};
+ chips(bw,[{v:"",l:"Admin Fund",s:"আছে "+money(t0.P)},...R.map(a=>({v:a.key,l:a.name,s:"হাতে "+money(a.bal)}))],()=>T.who,v=>{T.who=v;check()});
+ fld(sh,"💵 কত টাকা ফেরত (৳)","number","0",T.amount,v=>{T.amount=v;check()});fld(sh,"নোট/কারণ (ঐচ্ছিক)","text","জার্সি নেবে না","",v=>T.note=v);sh.appendChild(warn);check();
+ sheetBtns(sh,"বাতিল নিশ্চিত করুন",e=>{if(!navigator.onLine){toast("ইন্টারনেট ছাড়া বাতিল করা যাবে না");return}const x=DB.find(q=>q.id===r.id),t1=acTotals(),a=t1.R.find(q=>q.key===T.who&&!q.none),amt=r2(+T.amount||0);
+  if(!x){closeSheet();return}if(!(amt>=0)||amt>(a?a.bal:t1.P)+0.005){check();toast("এই উৎস থেকে এত টাকা ফেরত দেওয়া যাবে না");return}
+  if(amt>paid+0.005&&!again(e.currentTarget,"c"+amt,"জমার চেয়ে "+money(r2(amt-paid))+" বেশি ফেরত"))return;
+  const who=T.who,note=T.note;
+  askPass("বাতিল করবেন?",x.name+" ("+x.id+") · ফেরত "+money(amt),()=>{const x=DB.find(q=>q.id===r.id),t1=acTotals(),a=t1.R.find(q=>q.key===who&&!q.none);
+  if(!x||amt>(a?a.bal:t1.P)+0.005){toast("বাতিল করা যায়নি — আবার দেখুন");return}
+  snap();const tx=newTx({kind:"cancel",rid:x.id,to:x.name,who:a?a.name:"",amount:amt,note:note.trim(),rec:JSON.parse(JSON.stringify(x))});TX.push(tx);DB=DB.filter(q=>q.id!==x.id);SEL.delete(x.id);
+  logA("বাতিল "+x.id+" · "+x.name+" · ফেরত "+money(amt)+" ("+(a?a.name:"Admin Fund")+")");saveTx();save();closeSheet();render();toast("বাতিল হয়েছে (Undo করা যাবে)")})})}
+const delMsg=L=>{const m=new Map();L.forEach(r=>{const k=r.rcvName||"রিসিভার";if(netOf(r)>0)m.set(k,r2((m.get(k)||0)+netOf(r)))});return[...m].map(([k,v])=>"Main Balance ও "+k+"-এর মোট আদায় ও হাতে থাকা ব্যালেন্স থেকে "+money(v)+" কমে যাবে।").join(" ")};
 function refundSheet(r){
   const back=exOf(r);if(!(back>0)){toast("ফেরত দেওয়ার কিছু নেই");return}
   const t0=acTotals(),R=t0.R.filter(a=>!a.none&&a.bal>0);
@@ -1602,15 +1626,15 @@ function refundSheet(r){
 function receivers(){
   RCL=rcvClusters();
   const m=new Map(),sm=a=>r2(a.reduce((s,x)=>s+(+x.amount||0),0));
-  DB.forEach(o=>partsOf(o).forEach(p=>{const r={...o,...p,date:p.date,got:+p.amt||0,paid:true,_r:o};const n=(r.rcvName||"").trim().replace(/\s+/g," "),k=n?RCL.of[rk(n)]:"__none";let a=m.get(k);if(!a){a={key:k,name:n?RCL.disp[k]:"গ্রহীতার তথ্য নেই",alts:n?RCL.alts[k]:[],nums:new Set(),rows:[],none:!n};m.set(k,a)}if(r.rcvNum)a.nums.add(r.rcvNum);a.rows.push(r)}));
+  money_rows().forEach(o=>partsOf(o).forEach(p=>{const r={...o,...p,date:p.date,got:+p.amt||0,paid:true,_r:o};const n=(r.rcvName||"").trim().replace(/\s+/g," "),k=n?RCL.of[rk(n)]:"__none";let a=m.get(k);if(!a){a={key:k,name:n?RCL.disp[k]:"গ্রহীতার তথ্য নেই",alts:n?RCL.alts[k]:[],nums:new Set(),rows:[],none:!n};m.set(k,a)}if(r.rcvNum)a.nums.add(r.rcvNum);a.rows.push(r)}));
   TX.forEach(t=>{const k=t.who?RCL.of[rk(t.who)]:null;if(k&&!m.has(k))m.set(k,{key:k,name:RCL.disp[k],alts:RCL.alts[k],nums:new Set(),rows:[],none:false})});
   const tk=t=>t.who?RCL.of[rk(t.who)]:null;
   return [...m.values()].map(a=>{a.by={bKash:0,Nagad:0,Cash:0};a.rows.forEach(r=>{a.by[r.method]=(a.by[r.method]||0)+gotOf(r)});a.recv=r2(a.rows.reduce((s,r)=>s+gotOf(r),0));a.ho=TX.filter(t=>t.kind==="handover"&&tk(t)===a.key);a.ex=TX.filter(t=>t.kind==="expense"&&tk(t)===a.key);a.hoSum=sm(a.ho);a.exSum=sm(a.ex);a.rf=liveRefunds().filter(t=>tk(t)===a.key);a.rfSum=sm(a.rf);a.bal=r2(a.recv-a.hoSum-a.exSum-a.rfSum);return a}).sort((x,y)=>((x.none?1:0)-(y.none?1:0))||(y.recv-x.recv));
 }
 function acTotals(){
   const R=receivers(),sm=a=>r2(a.reduce((s,x)=>s+(+x.amount||0),0));
-  const C=r2(DB.reduce((s,r)=>s+gotOf(r),0)),EXP=r2(DB.reduce((s,r)=>s+(+r.amount||0),0)),ho=sm(TX.filter(t=>t.kind==="handover")),exs=TX.filter(t=>t.kind==="expense"),E=sm(exs),exNo=sm(exs.filter(t=>!t.who)),rfs=liveRefunds(),F=sm(rfs),rfNo=sm(rfs.filter(t=>!t.who)),B=r2(R.reduce((s,a)=>s+a.bal,0));
-  return {R,C,EXP,F,rfNo,due:r2(DB.reduce((s,r)=>s+dueOf(r),0)),back:r2(DB.reduce((s,r)=>s+exOf(r),0)),ho,E,exNo,B,P:r2(ho-exNo-rfNo)};
+  const C=r2(money_rows().reduce((s,r)=>s+gotOf(r),0)+incSum()),EXP=r2(DB.reduce((s,r)=>s+(+r.amount||0),0)),ho=sm(TX.filter(t=>t.kind==="handover")),exs=TX.filter(t=>t.kind==="expense"),E=sm(exs),exNo=sm(exs.filter(t=>!t.who)),rfs=liveRefunds(),F=sm(rfs),rfNo=sm(rfs.filter(t=>!t.who)),B=r2(R.reduce((s,a)=>s+a.bal,0));
+  return {R,C,EXP,F,rfNo,due:r2(DB.reduce((s,r)=>s+dueOf(r),0)),back:r2(DB.reduce((s,r)=>s+exOf(r),0)),ho,E,exNo,B,P:r2(ho+incSum()-exNo-rfNo)};
 }
 function csvAll(){
   const q=v=>"\""+String(v).replace(/^(?=[=+\-@])/,"'").replace(/"/g,"\"\"")+"\"",L=a=>a.map(q).join(",");
@@ -1621,17 +1645,17 @@ function csvAll(){
 function tbtn(t,c,fn){const b=h("button","btn sm"+(c?" "+c:""),t);b.onclick=fn;return b}
 function txRow(t){
   const d=h("div","tx"),i=h("div","i");
-  i.append(h("b","",t.kind==="handover"?"📥 জমা: "+(t.who||"")+" → "+(t.to||"অ্যাডমিন"):t.kind==="refund"?"↩️ ফেরত: "+t.to+" ("+t.rid+")":"🧾 খরচ: "+t.title),h("small","",t.date+(t.kind!=="handover"?" · "+(t.who?"পকেট: "+t.who:"অ্যাডমিন তহবিল"):"")+(t.note?" · "+t.note:"")));
-  const am=h("b","",(t.kind==="handover"?"":"−")+money(t.amount));
+  i.append(h("b","",t.kind==="income"?"💰 আয়: "+t.title:t.kind==="cancel"?"🚫 বাতিল: "+t.to+" ("+t.rid+")":t.kind==="handover"?"📥 জমা: "+(t.who||"")+" → "+(t.to||"অ্যাডমিন"):t.kind==="refund"?"↩️ ফেরত: "+t.to+" ("+t.rid+")":"🧾 খরচ: "+t.title),h("small","",t.date+(t.kind!=="handover"&&t.kind!=="income"?" · "+(t.who?"পকেট: "+t.who:"অ্যাডমিন তহবিল"):"")+(t.note?" · "+t.note:"")));
+  const am=h("b","",(t.kind==="handover"?"":t.kind==="income"?"+":"−")+money(t.amount));
   const x=h("button","ib","🗑");x.onclick=()=>askPass("এন্ট্রি ডিলিট?",txd(t),()=>{const bk=wouldBreak(()=>{TX=TX.filter(y=>y.id!==t.id)});if(bk.length){toast(breakMsg(bk));return}snap();TX=TX.filter(y=>y.id!==t.id);logA("এন্ট্রি মুছে ফেলা হয়েছে: "+txd(t)+" · ৳"+t.amount+(t.to?" · "+t.to:"")+(t.title?" · "+t.title:"")+(t.note?" · "+t.note:""));saveTx();render();toast("মুছে ফেলা হয়েছে (Undo করা যাবে)")});
-  d.append(i,am,x);return d;
+  d.append(i,am);if(t.kind!=="cancel")d.append(x);return d;
 }
 function payRow(r){
   const it=h("div","it"),nb=h("div","nb",bn(r.num)),i=h("div","i"),rt=h("div","rt");
-  i.append(h("b","",r.name),h("small","",r.jname+" · "+r.method+(r.trx?" · "+r.trx:"")+" · "+String(r.date).slice(0,10)+(r.sendNum?" · from "+r.sendNum:"")));
+  i.append(h("b","",r.name+(r.gone?" (বাতিল)":"")),h("small","",r.jname+" · "+r.method+(r.trx?" · "+r.trx:"")+" · "+String(r.date).slice(0,10)+(r.sendNum?" · from "+r.sendNum:"")));
   const rb=h("button","pp","🧾 রিসিট");rb.onclick=async e=>{e.stopPropagation();try{showPv(await makeReceipt(r._r),"receipt",rcptName(r))}catch(x){toast("রিসিট তৈরি করা যায়নি")}};
   rt.append(h("b","",money(gotOf(r))+(dueOf(r._r)||exOf(r._r)?" ⚠️":"")),rb);
-  it.onclick=()=>edit(r._r);it.append(nb,i,rt);return it;
+  it.onclick=()=>{if(!r.gone)edit(r._r)};it.append(nb,i,rt);return it;
 }
 function safeName(s){return (String(s||"").replace(/[^\w\u0980-\u09FF \-]/g,"").trim()||"jersey")}
 async function ledgerPdf(list,title,full,fname){
@@ -1640,14 +1664,14 @@ async function ledgerPdf(list,title,full,fname){
 }
 function acRender(){
   const box=$("#acBox");if(!box)return;box.textContent="";
-  const T0=acTotals(),R=T0.R,C=T0.C,EXP=T0.EXP,due=T0.due,E=T0.E,B=T0.B,P=T0.P,F=T0.F,back=T0.back,NET=r2(C-F),okk=Math.abs(C-(B+P+E+F))<0.005&&Math.abs(NET-(EXP-due+back))<0.005;
+  const T0=acTotals(),R=T0.R,C=T0.C,EXP=T0.EXP,due=T0.due,E=T0.E,B=T0.B,P=T0.P,F=T0.F,back=T0.back,NET=r2(C-F),okk=Math.abs(C-(B+P+E+F))<0.005&&Math.abs(r2(DB.reduce((s,r)=>s+netOf(r),0))-(EXP-due+back))<0.005;
   const hc=h("div","card hero"),hr=h("div","hr"),l=h("div");
-  l.append(h("small","","মোট আদায় (হাতে পাওয়া টাকা)"),h("div","big",money(C)),h("div","mt","মোট মূল্য "+money(EXP)+" · বাকি "+money(due)+" · ফেরত দিতে হবে "+money(back)));
+  l.append(h("small","","মোট নিট আদায় (ফেরত বাদে)"),h("div","big",money(NET)),h("div","mt","মোট মূল্য "+money(EXP)+" · বাকি "+money(due)+" · ফেরত দিতে হবে "+money(back)));
   hr.appendChild(l);hc.appendChild(hr);
-  const eq=h("div","lead","আদায় "+money(C)+" = রিসিভারদের হাতে "+money(B)+" + অ্যাডমিন তহবিলে "+money(P)+" + খরচ "+money(E)+" + ফেরত "+money(F)+" । মূল্য "+money(EXP)+" − বাকি "+money(due)+" + ফেরত দিতে হবে "+money(back)+" = "+money(NET)+(okk?"  ✅ হিসাব মিলেছে":"  ⚠️ হিসাব মেলেনি"));eq.style.cssText="margin:14px 0 0;font-size:12.5px;line-height:1.7";
+  const eq=h("div","lead","নিট আদায় "+money(NET)+" = রিসিভারদের হাতে "+money(B)+" + অ্যাডমিন তহবিলে "+money(P)+" + খরচ "+money(E)+" · মোট বর্তমান ব্যালেন্স "+money(r2(B+P))+(okk?"  ✅ হিসাব মিলেছে":"  ⚠️ হিসাব মেলেনি"));eq.style.cssText="margin:14px 0 0;font-size:12.5px;line-height:1.7";
   hc.appendChild(eq);box.appendChild(hc);
   const st=h("div","stats");
-  [["💸 মোট খরচ",money(E),"r"],["📈 নিট (আদায় − ফেরত − খরচ)",money(r2(C-F-E)),"g"],["⏳ মোট বাকি",money(due),"r"],["🟣 ফেরত দিতে হবে",money(back),""],["↩️ ফেরত দেওয়া হয়েছে",money(F),""],["🧑‍💼 রিসিভারদের হাতে",money(B),""],["🏦 অ্যাডমিন তহবিলে",money(P),""]].forEach(x=>{const d=h("div","stat "+x[2]);d.append(h("b","",x[1]),h("span","",x[0]));st.appendChild(d)});
+  [["💸 মোট খরচ",money(E),"r"],["📈 নিট (আদায় − ফেরত − খরচ)",money(r2(NET-E)),"g"],["⏳ মোট বাকি",money(due),"r"],["🟣 ফেরত দিতে হবে",money(back),""],["↩️ ফেরত দেওয়া হয়েছে",money(F),""],["🧑‍💼 রিসিভারদের হাতে",money(B),""],["🏦 অ্যাডমিন তহবিলে",money(P),""]].forEach(x=>{const d=h("div","stat "+x[2]);d.append(h("b","",x[1]),h("span","",x[0]));st.appendChild(d)});
   box.appendChild(st);
   const W=[];
   const nr=DB.filter(r=>r.paid&&!(r.rcvName||"").trim());if(nr.length)W.push("⚠️ "+bn(nr.length)+" জনের পেমেন্ট কার কাছে গেছে লেখা নেই — তালিকা থেকে এডিট করে গ্রহীতা দিন");
@@ -1658,7 +1682,7 @@ function acRender(){
   const wb=h("div","warn"+(W.length?"":" okb"));if(W.length)W.forEach(x=>wb.appendChild(h("div","",x)));else wb.textContent="✅ কোনো গরমিল পাওয়া যায়নি — সব পেমেন্টে গ্রহীতা আছে, TrxID ইউনিক।";
   box.appendChild(wb);
   const act=h("div","tools");
-  act.append(tbtn("📥 জমা নিন","",()=>addTx("handover")),tbtn("🧾 খরচ যোগ","ghost",()=>addTx("expense")),tbtn("📄 সব হিসাব PDF","ghost",()=>ledgerPdf(R,"সব হিসাব",true)),tbtn("📋 CSV","ghost",()=>copy(csvAll())));
+  act.append(tbtn("📥 জমা নিন","",()=>addTx("handover")),tbtn("🧾 খরচ যোগ","ghost",()=>addTx("expense")),tbtn("💰 অন্যান্য আয়","ghost",incomeSheet),tbtn("📄 সব হিসাব PDF","ghost",()=>ledgerPdf(R,"সব হিসাব",true)),tbtn("📋 CSV","ghost",()=>copy(csvAll())));
   box.appendChild(act);
   const DL=dueList();if(DL.length){const dc=h("div","card");dc.appendChild(h("h2","","⏳ যাদের বাকি ("+bn(DL.length)+" জন · "+money(due)+")"));
     DL.forEach(r=>{const it=h("div","it un"),i=h("div","i"),pb=h("button","pp","💵 পরিশোধ");i.append(h("b","",r.name),h("small","",r.id+" · বাকি "+money(dueOf(r))));pb.onclick=e=>{e.stopPropagation();settle(r)};it.onclick=()=>edit(r);it.append(h("div","nb",bn(r.num)),i,pb);dc.appendChild(it)});box.appendChild(dc)}
@@ -1672,7 +1696,7 @@ function acRender(){
     bl.append(h("small","","হাতে আছে"),h("b","",money(a.bal)));
     top.append(av,mid,bl);c.appendChild(top);
     const mr=h("div","mr");[["bKash","m1"],["Nagad","m2"],["Cash","m3"]].forEach(x=>{const d=h("div",x[1]);d.append(h("b","",money(a.by[x[0]]||0)),x[0]);mr.appendChild(d)});c.appendChild(mr);
-    const kv=h("div","kv");[["মোট নিয়েছে",money(a.recv)],["পেমেন্ট দাতা",bn(new Set(a.rows.map(r=>r.id)).size)+" জন"],["অ্যাডমিনকে জমা দিয়েছে",money(a.hoSum)],["নিজে খরচ করেছে",money(a.exSum)],["ফেরত দিয়েছে",money(a.rfSum)]].forEach(x=>{const d=h("div","kvi");d.append(h("span","",x[0]),h("b","",x[1]));kv.appendChild(d)});c.appendChild(kv);
+    const kv=h("div","kv");[["মোট আদায় (নিট)",money(r2(a.recv-a.rfSum))+(a.rfSum?" (রিফান্ড: -"+money(a.rfSum)+")":"")],["পেমেন্ট দাতা",bn(new Set(a.rows.map(r=>r.id)).size)+" জন"],["অ্যাডমিনকে জমা দিয়েছে",money(a.hoSum)],["নিজে খরচ করেছে",money(a.exSum)],["ফেরত দিয়েছে",money(a.rfSum)]].forEach(x=>{const d=h("div","kvi");d.append(h("span","",x[0]),h("b","",x[1]));kv.appendChild(d)});c.appendChild(kv);
     const tl=h("div","tools");tl.style.margin="0";
     const open=AC.open.has(a.key);
     tl.append(tbtn(open?"▲ বন্ধ করুন":"▼ বিস্তারিত + রিসিট","ghost",()=>{open?AC.open.delete(a.key):AC.open.add(a.key);acRender()}));
@@ -1687,6 +1711,8 @@ function acRender(){
     }
     box.appendChild(c);
   });
+  const extra=(title,L)=>{if(!L.length)return;const c=h("div","card");c.appendChild(h("h2","",title+" ("+bn(L.length)+")"));L.forEach(t=>c.appendChild(txRow(t)));box.appendChild(c)};
+  extra("🚫 বাতিলকৃত",TX.filter(t=>t.kind==="cancel"));extra("💰 অন্যান্য আয়",TX.filter(t=>t.kind==="income"));
   const ex=TX.filter(t=>t.kind==="expense"),ho=TX.filter(t=>t.kind==="handover"),rf=liveRefunds();
   if(rf.length){const fc=h("div","card");fc.appendChild(h("h2","","↩️ সব ফেরত ("+money(F)+")"));rf.forEach(t=>fc.appendChild(txRow(t)));box.appendChild(fc)}
   const ec=h("div","card");ec.appendChild(h("h2","","🧾 সব খরচ ("+money(E)+")"));
@@ -1712,7 +1738,7 @@ function addTx(kind,pre){
   let iA=null;
   chips(bw,items,()=>T.who,v=>{T.who=v;if(ho&&iA){const a=R.find(x=>x.key===v);T.amount=a&&a.bal>0?String(Math.round(a.bal*100)/100):"";iA.value=T.amount}});
   iA=fld(sh,"💵 টাকার পরিমাণ (৳)","number","0",T.amount,v=>T.amount=v);
-  if(ho)fld(sh,"🏦 কার কাছে জমা দিয়েছে","text","অ্যাডমিন",T.to,v=>T.to=v);else fld(sh,"📝 কী বাবদ খরচ","text","যেমন: জার্সি মেকারকে অগ্রিম",T.title,v=>T.title=v);
+  if(ho)fld(sh,"🏦 কার কাছে জমা দিয়েছে","text","অ্যাডমিন",T.to,v=>T.to=v);else{T.title="জার্সি মেকার";sh.appendChild(h("label","","📝 খাত"));const cw=h("div","chips");sh.appendChild(cw);chips(cw,["জার্সি মেকার","প্রিন্টিং","ডেলিভারি/যাতায়াত","অন্যান্য"].map(v=>({v,l:v})),()=>T.title,v=>T.title=v)}
   fld(sh,"নোট (ঐচ্ছিক)","text","",T.note,v=>T.note=v);
   const t=h("div","tools");t.style.marginTop="14px";const ok=h("button","btn sm","সংরক্ষণ"),c=h("button","btn sm ghost","বাতিল");t.append(ok,c);sh.appendChild(t);c.onclick=closeSheet;
   ok.onclick=()=>{
@@ -1745,7 +1771,7 @@ async function makeLedgerPdf(accts,title,full){
     const w=[220,100,100,100,120,120,100,100,130];
     row(["রিসিভার","bKash","Nagad","Cash","মোট নিয়েছে","জমা দিয়েছে","খরচ","ফেরত","হাতে আছে"],w,{b:true,bg:"#dbeafe",r:[1,2,3,4,5,6,7,8]});
     accts.forEach((a,i)=>row([a.name,mny(a.by.bKash),mny(a.by.Nagad),mny(a.by.Cash),mny(a.recv),mny(a.hoSum),mny(a.exSum),mny(a.rfSum),mny(a.bal)],w,{bg:a.bal<-0.005?"#ffd9d5":(i%2?"#eef5ff":"#fff"),r:[1,2,3,4,5,6,7,8]}));
-    row(["মোট",mny(accts.reduce((s,a)=>s+a.by.bKash,0)),mny(accts.reduce((s,a)=>s+a.by.Nagad,0)),mny(accts.reduce((s,a)=>s+a.by.Cash,0)),mny(t.C),mny(accts.reduce((s,a)=>s+a.hoSum,0)),mny(accts.reduce((s,a)=>s+a.exSum,0)),mny(accts.reduce((s,a)=>s+a.rfSum,0)),mny(t.B)],w,{b:true,bg:"#dbeafe",r:[1,2,3,4,5,6,7,8]});
+    row(["মোট",mny(accts.reduce((s,a)=>s+a.by.bKash,0)),mny(accts.reduce((s,a)=>s+a.by.Nagad,0)),mny(accts.reduce((s,a)=>s+a.by.Cash,0)),mny(accts.reduce((s,a)=>s+a.recv,0)),mny(accts.reduce((s,a)=>s+a.hoSum,0)),mny(accts.reduce((s,a)=>s+a.exSum,0)),mny(accts.reduce((s,a)=>s+a.rfSum,0)),mny(t.B)],w,{b:true,bg:"#dbeafe",r:[1,2,3,4,5,6,7,8]});
     const exs=TX.filter(x=>x.kind==="expense");
     if(exs.length){y+=16;bar("সব খরচ","#8f1a12");exs.forEach((x,i)=>row([x.date,x.title,x.who?"পকেট: "+x.who:"অ্যাডমিন তহবিল",mny(x.amount)],[190,480,290,130],{bg:i%2?"#eef5ff":"#fff",r:[3]}))}
   }
@@ -1967,7 +1993,7 @@ async function makeReceipt(r){
     T(a[0],X+56,y+26,"400 24px "+FONT,"#7a5200");T(a[1],X+CWd-56,y+26,"700 27px "+FONT,"#14161f","right",CWd-300);
     if(i<ROWS.length-1){cx.fillStyle="#edf0f7";cx.fillRect(X+56,y+49,CWd-112,1.5)}y+=50});
   y+=14;
-  const PT=payText("  |  ");let hasNote=(!paid)&&PT;
+  const PT="";let hasNote=(!paid)&&PT;
   if(hasNote){cx.fillStyle="#ffe3e0";cx.beginPath();cx.roundRect(X+40,y,CWd-80,58,20);cx.fill();T((part?"বাকি ৳"+dueOf(r)+" পাঠান:  ":"পেমেন্ট করুন:  ")+PT,X+CWd/2,y+30,"600 22px "+FONT,"#8f1a12","center",CWd-130);y+=74}
   if(r.pend){cx.fillStyle="#fff3d6";cx.strokeStyle="#d4a531";cx.lineWidth=2;cx.beginPath();cx.roundRect(X+40,y,CWd-80,58,20);cx.fill();cx.stroke();T("হিসাবের সুবিধার্থে আপনার রেজিস্ট্রেশন পেমেন্ট যাচাই করা হবে",X+CWd/2,y+30,"600 22px "+FONT,"#7a5200","center",CWd-120);y+=74}
   // barcode
@@ -2120,7 +2146,7 @@ html body #lock #back1{background:transparent!important;border:0!important;color
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
 import{getAuth,signInWithEmailAndPassword,signOut,updatePassword,sendPasswordResetEmail,setPersistence,inMemoryPersistence}from"https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
-import{getFirestore,doc,collection,getDoc,getDocs,addDoc,serverTimestamp,query,orderBy,limit,onSnapshot,writeBatch,setDoc}from"https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
+import{getFirestore,doc,collection,getDoc,getDocs,addDoc,serverTimestamp,query,orderBy,limit,onSnapshot,writeBatch,runTransaction,setDoc}from"https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 const app=initializeApp({apiKey:"AIzaSyBIapnLvYWujxGOCT2ZTfjKYskJiG3JHac",authDomain:"jersy-registration-27.firebaseapp.com",projectId:"jersy-registration-27",appId:"1:288716162729:web:948980011cb3b4cf794bb8"});
 const auth=getAuth(app),fs=getFirestore(app),ADMIN="5C28Ub2mx2gwQZhHgACnqt0QV5P2";
 setPersistence(auth,inMemoryPersistence).catch(()=>{});
@@ -2144,7 +2170,11 @@ save=()=>{local.save();if(!ready)return;const ops=[],freed=new Set(),used=new Se
  DB.forEach(r=>{const s=S_(r),old=CLOUD.get(r.id);if(s===old)return;if(old)freed.add(String(JSON.parse(old).num));CLOUD.set(r.id,s);ops.push([D("regs",r.id),J(r)],[D("nums",r.num),{rid:r.id}])});
  freed.forEach(n=>{if(!used.has(n))ops.push([D("nums",n),null])});write(ops)};
 saveTx=()=>{local.saveTx();if(!ready)return;const t=S_(TX),l=S_(LOG.slice(0,250));
- if(t!==SENT.tx){SENT.tx=t;setDoc(D("admin","tx"),{v:t}).catch(fail)}
+ if(t!==SENT.tx){const base=new Map(JSON.parse(SENT.tx||"[]").map(x=>[x.id,S_(x)])),mine=JSON.parse(t),ids=new Set(mine.map(x=>x.id));
+  const put=mine.filter(x=>base.get(x.id)!==S_(x)),del=new Set([...base.keys()].filter(k=>!ids.has(k)));
+  runTransaction(fs,async tr=>{const d=await tr.get(D("admin","tx")),m=new Map((d.exists()?JSON.parse(d.data().v):[]).map(x=>[x.id,x]));del.forEach(k=>m.delete(k));
+   put.forEach(x=>{if(x.kind==="cancel"&&[...m.values()].some(y=>y.kind==="cancel"&&y.rid===x.rid&&y.id!==x.id))return;m.set(x.id,x)});const v=S_([...m.values()]);tr.set(D("admin","tx"),{v});return v})
+  .then(v=>{SENT.tx=v;TX=JSON.parse(v);local.saveTx();if(ready)render()}).catch(fail)}
  if(l!==SENT.log){SENT.log=l;setDoc(D("admin","log"),{v:l}).catch(fail)}};
 window.cloudReg=async r=>{r.pend=true;if((await getDoc(D("nums",r.num))).exists())throw"num";const b=writeBatch(fs);b.set(D("regs",r.id),J(r));b.set(D("nums",r.num),{rid:r.id});await b.commit()};
 /* login history */
@@ -2204,7 +2234,7 @@ function payCtl(id,r,done){
  box.append(h("h3","hsec","যাচাই করে পূরণ করুন"),h("label","","কত টাকা পেয়েছেন (৳)"),amt,h("label","","কাকে দিয়েছে (নম্বর)"),sel,h("label","","রিসিভারের নাম"),nm,note);
  act.style.cssText="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:4px 0 10px";
  [[ok,"#15803d"],[no,"#dc2626"]].forEach(([b,c])=>{b.style.setProperty("background",c,"important");b.style.setProperty("border-color",c,"important");b.style.setProperty("color","#fff","important")});
- ok.onclick=()=>{if(!ready||ok.disabled)return;const p=L[+sel.value],res=approve(id,{got:r2(+amt.value),method:p.method,name:p.name,num:p.num});DRAFT.delete(id);toast(res?"অনুমোদন হয়েছে ✓ হিসাবে যোগ হলো":"এই আবেদন আর যাচাই বাকি নেই");done()};
+ ok.onclick=()=>{if(!ready||ok.disabled)return;const over=r2(+amt.value-(+r.amount||0));if(over>0.005&&!again(ok,"a"+amt.value,"মূল্যের চেয়ে "+money(over)+" বেশি"))return;const p=L[+sel.value],res=approve(id,{got:r2(+amt.value),method:p.method,name:p.name,num:p.num});DRAFT.delete(id);toast(res?"অনুমোদন হয়েছে ✓ হিসাবে যোগ হলো":"এই আবেদন আর যাচাই বাকি নেই");done()};
  no.onclick=()=>{if(!ready)return;if(!no.dataset.c){no.dataset.c=1;no.textContent="আবার চাপুন: বাতিল হবে";return}const res=reject(id);DRAFT.delete(id);toast(res?"আবেদন বাতিল হয়েছে":"এই আবেদন আর যাচাই বাকি নেই");done()};
  act.append(ok,no);box.append(act);check();return box}
 function pendDoc(r){
