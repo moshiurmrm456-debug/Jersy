@@ -650,8 +650,18 @@ html body .sheet .chips,html body .sheet input.f{margin-bottom:2px}
 </style>
 <style>.hc{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin-top:10px;padding:12px;border-radius:18px;border:1.5px solid var(--bd);background:var(--sheet);color:inherit;font:inherit;cursor:pointer}.hc i{font-style:normal;font-size:22px}.hc .hm{flex:1;min-width:0;display:flex;flex-direction:column}.hc small{color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hc em{font-style:normal;color:var(--sub);font-size:22px}.hsec{margin:16px 0 6px;font-size:14px}.hbox{border:1.5px solid var(--bd);border-radius:16px;padding:4px 12px;margin-bottom:10px}.hkv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--bd);font-size:13px}.hkv:last-child{border:0}.hkv span{color:var(--sub)}.hkv b{text-align:right;overflow-wrap:anywhere}</style>
 <style>#hbStar{margin-left:auto;flex:none;position:relative;z-index:2;width:44px;height:44px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(145deg,#4a97ff,#1f6fe5);border:1.5px solid #e6b85c;box-shadow:0 8px 16px -6px rgba(0,30,90,.6),inset 0 1px 0 rgba(255,255,255,.5);cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}</style>
+<style>
+#livePop{position:fixed;z-index:10000;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;right:12px;max-width:420px;margin:0 auto;box-sizing:border-box;padding:14px 48px 14px 16px;border-radius:20px;border:1px solid var(--bd,rgba(212,166,55,.8));background:rgba(255,255,255,.76);color:var(--text);box-shadow:0 14px 40px rgba(20,40,90,.28);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);cursor:pointer;opacity:0;visibility:hidden;transform:translateY(-130%);transition:transform .4s cubic-bezier(.2,.8,.2,1),opacity .3s,visibility .4s}
+#livePop.on{opacity:1;visibility:visible;transform:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #livePop{background:rgba(28,32,48,.8)}}
+:root[data-theme="dark"] #livePop{background:rgba(28,32,48,.8)}
+#livePop b{display:block;font-size:15px;margin-bottom:4px}
+#livePop p{margin:2px 0;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+#livePopX{position:absolute;top:8px;right:8px;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:rgba(127,127,127,.2);color:inherit;font-size:20px;line-height:1;cursor:pointer}
+</style>
 </head>
 <body>
+<div id="livePop" role="status" aria-live="polite"><button type="button" id="livePopX" aria-label="বন্ধ করুন">×</button><div id="livePopBody"></div></div>
 <div class="blob b1"></div><div class="blob b2"></div>
 <div class="wrap">
   <div class="hb"><div class="hbl" id="hbLogo">J</div><div class="hbt"><h1 id="logo">জার্সি রেজিস্ট্রেশন</h1><div class="hbs">OFFICIAL JERSEY ORDER</div></div><div class="hbp" id="hbp"></div><span id="hbStar" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#f8dd8f" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3l8 3v6c0 4.6-3.3 7.8-8 9-4.7-1.2-8-4.4-8-9V6z"/><circle cx="12" cy="10.5" r="2.2"/><path d="M12 12.7V16"/></svg></span></div>
@@ -2262,19 +2272,31 @@ function pendOpen(id){const raw=PEND.get(id);if(!raw){toast("এই আবেদ
 pb.onclick=review;
 /* admin data */
 function stop(){subs.forEach(u=>u());subs=[];if(ready&&!dirty&&navigator.onLine){DB=[];TX=[];LOG=[];UNDO=null;local.save();local.saveTx()}ready=false;CLOUD.clear();PEND.clear();signOut(auth)}
+let livePopTimer=0,livePopWatch=0,livePopCount=0;
+function hideLivePop(){clearTimeout(livePopTimer);clearInterval(livePopWatch);livePopCount=0;$("#livePop").classList.remove("on")}
+function showLivePop(d){try{const body=$("#livePopBody"),paid=!!d.paid,got=paid?+gotOf(migr({...d}))||0:0;livePopCount++;body.textContent="";
+ body.appendChild(h("b","","🔔 New Registration"+(livePopCount>1?" ("+livePopCount+")":"")));
+ ["নাম: "+(d.name||"—"),"মোবাইল: "+(d.phone||"—"),"জার্সি: "+(d.jname||"—")+" · নম্বর "+(d.num??"—"),(d.sleeve==="half"?"Half":"Full")+" হাতা",paid?"✅ Paid"+(got?" · ৳"+got:""):"⏳ Unpaid / Not Paid"].forEach(t=>body.appendChild(h("p","",t)));
+ $("#livePop").classList.add("on");clearTimeout(livePopTimer);clearInterval(livePopWatch);
+ livePopTimer=setTimeout(hideLivePop,7500);livePopWatch=setInterval(()=>{if(!ready)hideLivePop()},500);
+ try{const A=window.AudioContext||window.webkitAudioContext,a=new A(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.value=.05;o.connect(g);g.connect(a.destination);a.resume().catch(()=>{});o.start();o.stop(a.currentTime+.15);o.onended=()=>a.close()}catch(e){}
+ }catch(e){console.error(e)}}
+$("#livePopX").onclick=e=>{e.stopPropagation();hideLivePop()};
+$("#livePop").onclick=()=>{hideLivePop();if(ready)review()};
 function load(){return new Promise((ok,no)=>{const got=new Set(),done=k=>{got.add(k);if(got.size<3||ready)return;ready=true;
   if(!localStorage.getItem("jersey_cloud")){localStorage.setItem("jersey_cloud","1")}
   ok();setTimeout(()=>{try{pushCfgIfNew();save();saveTx()}catch(e){console.error(e);fail()}})};
   setTimeout(()=>{if(!ready){subs.forEach(u=>u());subs=[];no({code:"slow"})}},20000);
- let first=true;
+ let first=true,popLive=false;
  subs.push(onSnapshot(collection(fs,"regs"),s=>{
   if(first){first=false;const have=new Set(s.docs.map(d=>d.id));if(localStorage.getItem("jersey_cloud"))DB=DB.filter(r=>have.has(r.id))}
   s.docChanges().forEach(c=>{const id=c.doc.id,i=DB.findIndex(r=>r.id===id);
    if(c.type==="removed"){PEND.delete(id);badge();CLOUD.delete(id);if(i>=0)DB.splice(i,1);return}
-   if(c.doc.data().pend){PEND.set(id,c.doc.data());badge();return}if(PEND.delete(id))badge();const r=migr(c.doc.data()),isNew=!CLOUD.has(id);
+   if(c.doc.data().pend){PEND.set(id,c.doc.data());badge();if(popLive&&c.type==="added"&&c.doc.data().pend===true)showLivePop(c.doc.data());return}if(PEND.delete(id))badge();const r=migr(c.doc.data()),isNew=!CLOUD.has(id);
    if(i>=0){Object.keys(DB[i]).forEach(k=>delete DB[i][k]);Object.assign(DB[i],r)}else DB.push(r);
    CLOUD.set(id,S_(i>=0?DB[i]:r));
    if(isNew&&ready&&UNDO){const u=JSON.parse(UNDO);if(!u.db.some(x=>x.id===id)){u.db.push(r);UNDO=S_(u)}}});
+  if(!s.metadata.fromCache)popLive=true;
   DB=DB.filter(r=>!r.pend);local.save();snapAll();if(ready){render()}done("r")},no));
  ["tx","log"].forEach(k=>subs.push(onSnapshot(D("admin",k),s=>{if(s.exists()&&!s.metadata.hasPendingWrites){const v=s.data().v;SENT[k]=v;if(k==="tx")TX=JSON.parse(v);else LOG=JSON.parse(v);local.saveTx();if(ready)render()}done(k)},no)))})}
 function pushCfgIfNew(){getDoc(D("public","cfg")).then(s=>{if(!s.exists())pushCfg()})}
