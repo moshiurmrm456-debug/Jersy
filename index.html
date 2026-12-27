@@ -2237,5 +2237,82 @@ checkPass=async v=>{const email=(auth.currentUser&&auth.currentUser.email)||em.v
 setInterval(()=>{if(!authed&&ready)stop()},1000);
 $("#chgPass").onclick=()=>{const v=$("#newPass").value;if(v.length<8){toast("কমপক্ষে ৮ অক্ষর দিন");return}askPass("পাসওয়ার্ড বদলাবেন?","আগের পাসওয়ার্ড লাগবে।",()=>updatePassword(auth.currentUser,v).then(()=>{logS("অ্যাডমিন পাসওয়ার্ড বদলানো হয়েছে");$("#newPass").value="";toast("পাসওয়ার্ড বদলানো হয়েছে ✓")}).catch(()=>toast("বদলানো যায়নি")))};
 </script>
+<!-- Registration Form (application copy) -->
+<style>
+#receiptView #rc,#receiptView #dlR,#receiptView #copyR,#receiptView .tools~.lead{display:none!important}
+#toast{z-index:10000!important}
+#rfBtn{display:block;width:100%;margin:12px 0;padding:14px;border:2px solid #d4af37;border-radius:14px;background:linear-gradient(135deg,#1f6fe5,#0d47a8);color:#fff;font:700 16px "Noto Sans Bengali",sans-serif;cursor:pointer}
+#rfView{position:fixed;inset:0;z-index:9999;overflow:auto;padding:14px;background:rgba(6,16,40,.92)}
+#rfView>div{max-width:560px;margin:auto}
+#rfView img{display:block;width:100%;border-radius:10px}
+#rfView button{width:100%;margin-top:10px;padding:14px;border-radius:14px;border:2px solid #d4af37;font:700 16px "Noto Sans Bengali",sans-serif;cursor:pointer;background:#d4af37;color:#111}
+#rfView button+button{background:transparent;color:#fff}
+@media print{body.rfp>*:not(#rfView){display:none!important}body.rfp #rfView{position:static;background:none;padding:0;overflow:visible}body.rfp #rfView button{display:none}}
+</style>
+<script>
+(function(){
+async function rfDraw(r){
+  try{await Promise.all(["400","700"].map(w=>document.fonts.load(w+' 24px "Noto Sans Bengali"',"জার্সি")))}catch(e){}
+  const W=900,H=1360,c=document.createElement("canvas"),S=2;c.width=W*S;c.height=H*S;
+  const x=c.getContext("2d");x.scale(S,S);x.textBaseline="middle";
+  const BL="#0d47a8",GD="#d4af37",INK="#14161f",MUT="#5b6478";
+  const T=(t,px,py,sz,col,w,al,mw)=>{x.font=(w||400)+" "+sz+'px "Noto Sans Bengali",system-ui,sans-serif';x.fillStyle=col||INK;x.textAlign=al||"left";x.fillText(String(t),px,py,mw)};
+  const box=(px,py,w,hh,fill,line)=>{x.beginPath();x.roundRect?x.roundRect(px,py,w,hh,12):x.rect(px,py,w,hh);x.fillStyle=fill;x.fill();if(line){x.strokeStyle=line;x.lineWidth=1.5;x.stroke()}};
+  const badge=(t,right,py,bg,fg)=>{x.font='700 20px "Noto Sans Bengali",sans-serif';const w=x.measureText(t).width+36;box(right-w,py-20,w,40,bg);T(t,right-w/2,py,20,fg,700,"center")};
+  x.fillStyle="#fff";x.fillRect(0,0,W,H);
+  const g=x.createLinearGradient(0,0,W,210);g.addColorStop(0,BL);g.addColorStop(1,"#1f6fe5");
+  x.fillStyle=g;x.fillRect(0,0,W,210);x.fillStyle=GD;x.fillRect(0,210,W,8);
+  let lx=44;
+  if(CFG.logo)try{const im=new Image();im.src=CFG.logo;await im.decode();const k=Math.min(72/im.width,72/im.height);x.drawImage(im,44,26,im.width*k,im.height*k);lx=132}catch(e){}
+  T(CFG.team||"Team Jersey",lx,62,38,"#fff",700,"left",700-lx);
+  T("OFFICIAL REGISTRATION FORM / আবেদনপত্র",44,114,24,"#ffe9a3",700);
+  T("Form No: "+r.id+"     তারিখ ও সময়: "+r.date,44,170,21,"#fff");
+  badge(r.pend?"PENDING":"VERIFIED",W-44,62,r.pend?GD:"#1f9d55",r.pend?INK:"#fff");
+  let y=256;
+  const head=t=>{x.fillStyle=GD;x.fillRect(44,y-14,6,28);T(t,62,y,25,BL,700);y+=34};
+  const row=(k,v)=>{T(k,62,y+18,22,MUT);T(v,W-62,y+18,23,INK,700,"right",500);x.fillStyle="#e6ebf5";x.fillRect(44,y+39,W-88,1);y+=44};
+  head("আবেদনকারীর তথ্য");
+  row("পুরো নাম",r.name);row("মোবাইল নম্বর",r.phone);
+  y+=36;head("জার্সির বিবরণ");
+  [["জার্সির নাম",r.jname],["জার্সি নম্বর",r.num],["হাতার ধরন",SL[r.sleeve]||r.sleeve],["সাইজ",r.size]].forEach((a,i)=>{
+    const px=44+(i%2)*414,py=y+Math.floor(i/2)*112;box(px,py,398,98,"#f2f7ff",GD);T(a[0],px+20,py+27,20,MUT);T(a[1],px+20,py+67,32,BL,700,"left",358)});
+  y+=260;head("পেমেন্টের তথ্য");
+  const got=r.paid?gotOf(r):0,due=r.paid?dueOf(r):r.amount;
+  row("মোট মূল্য",money(r.amount));row("পরিশোধিত টাকা",money(got));row("বাকি",money(due));
+  if(r.paid&&r.method)row("পেমেন্ট মাধ্যম",r.method==="Cash"?"ক্যাশ":r.method);
+  if(r.paid&&r.rcvName)row("প্রাপকের নাম",r.rcvName);
+  if(r.paid&&r.rcvNum)row("প্রাপকের নম্বর",r.rcvNum);
+  if(r.paid&&r.trx)row("TrxID",r.trx);
+  T("স্ট্যাটাস",62,y+26,22,MUT);
+  const st=!r.paid?["Unpaid","#c62828"]:due>0?["Partial","#b26a00"]:["Paid","#1f9d55"];badge(st[0],W-62,y+26,st[1],"#fff");
+  box(44,H-260,W-88,58,"#fff8e1",GD);T("উপরের সকল তথ্য সঠিক এবং অ্যাডমিন যাচাইয়ের পর অর্ডারটি চূড়ান্ত হবে।",W/2,H-231,21,INK,700,"center",W-130);
+  [[60,"আবেদনকারীর স্বাক্ষর"],[540,"অ্যাডমিন যাচাই/সিল"]].forEach(a=>{x.fillStyle=INK;x.fillRect(a[0],H-90,300,1.5);T(a[1],a[0]+150,H-62,20,MUT,400,"center")});
+  x.strokeStyle=GD;x.lineWidth=6;x.strokeRect(3,3,W-6,H-6);
+  return c;
+}
+function rfPrint(){document.body.classList.add("rfp");window.print();setTimeout(()=>document.body.classList.remove("rfp"),1000)}
+async function rfOpen(r){
+  const old=$("#rfView");if(old)old.remove();
+  let c;try{c=await rfDraw(r)}catch(e){rfPrint();return}
+  const v=h("div"),w=h("div"),im=h("img"),dl=h("button","","⬇ Form ডাউনলোড করুন"),x=h("button","","বন্ধ করুন");
+  v.id="rfView";im.alt="Registration Form";im.src=c.toDataURL("image/png");dl.type=x.type="button";
+  dl.onclick=()=>{dl.disabled=true;
+    new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("png")),"image/png"))
+    .then(b=>saveBlob(b,"registration-form-"+r.id+".png")).then(()=>toast("ডাউনলোড শুরু হয়েছে ✓"))
+    .catch(e=>{if(!e||e.code!=="declined")rfPrint()}).finally(()=>{dl.disabled=false})};
+  x.onclick=()=>v.remove();
+  w.append(im,dl,x);v.appendChild(w);document.body.appendChild(v);
+}
+showReceipt=function(r){
+  let b=$("#rfBtn");
+  if(!b){b=h("button","","📄 Registration Form দেখুন / ডাউনলোড করুন");b.id="rfBtn";b.type="button";$("#rc").after(b)}
+  b.onclick=()=>rfOpen(r);
+  $("#receiptView .tick").classList.remove("hide");
+  $("#receiptView .lead").textContent="আপনার আবেদনপত্র প্রস্তুত";
+  $("#formView").classList.add("hide");$("#receiptView").classList.remove("hide");window.scrollTo({top:0,behavior:"smooth"});confetti();
+  rfOpen(r);
+};
+})();
+</script>
 </body>
 </html>
