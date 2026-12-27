@@ -650,6 +650,7 @@ html body .sheet .chips,html body .sheet input.f{margin-bottom:2px}
 </style>
 <style>.hc{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin-top:10px;padding:12px;border-radius:18px;border:1.5px solid var(--bd);background:var(--sheet);color:inherit;font:inherit;cursor:pointer}.hc i{font-style:normal;font-size:22px}.hc .hm{flex:1;min-width:0;display:flex;flex-direction:column}.hc small{color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hc em{font-style:normal;color:var(--sub);font-size:22px}.hsec{margin:16px 0 6px;font-size:14px}.hbox{border:1.5px solid var(--bd);border-radius:16px;padding:4px 12px;margin-bottom:10px}.hkv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--bd);font-size:13px}.hkv:last-child{border:0}.hkv span{color:var(--sub)}.hkv b{text-align:right;overflow-wrap:anywhere}</style>
 <style>#hbStar{margin-left:auto;flex:none;position:relative;z-index:2;width:44px;height:44px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(145deg,#4a97ff,#1f6fe5);border:1.5px solid #e6b85c;box-shadow:0 8px 16px -6px rgba(0,30,90,.6),inset 0 1px 0 rgba(255,255,255,.5);cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&family=Montserrat:wght@600;800&display=swap">
 </head>
 <body>
 <div class="blob b1"></div><div class="blob b2"></div>
@@ -1905,43 +1906,56 @@ async function makePdf(mode,DBsrc){
 }
 const formName=r=>"registration-form-"+r.id+".pdf";
 async function rfDraw(r){
-  try{await Promise.all(["400","700"].map(w=>document.fonts.load(w+' 24px "Noto Sans Bengali"',"জার্সি")))}catch(e){}
-  const got=r.paid?gotOf(r):0,due=r.paid?dueOf(r):r.amount,KS=r.paid?partsOf(r):[];
-  const PR=[["মোট মূল্য",money(r.amount)],["পরিশোধিত টাকা",money(got)],["বাকি",money(due)]];
+  const EN='Montserrat,"Hind Siliguri",sans-serif',BF='"Hind Siliguri","Noto Sans Bengali",sans-serif';
+  try{await Promise.race([Promise.all([...[400,600,700].map(w=>document.fonts.load(w+' 24px "Hind Siliguri"',"আবেদন")),...[600,800].map(w=>document.fonts.load(w+' 24px Montserrat',"ABC123"))]).then(()=>document.fonts.ready),new Promise(ok=>setTimeout(ok,4000))])}catch(e){}
+  const got=r.paid?gotOf(r):0,due=r.gone?0:r.paid?dueOf(r):r.amount,KS=r.paid?partsOf(r):[];
+  const PR=[["মোট মূল্য (Total)",money(r.amount)],["পরিশোধিত (Paid)",money(got)],["বকেয়া (Due)",money(due)]];
   if(refOf(r)>0)PR.push(["ফেরত দেওয়া হয়েছে",money(refOf(r))]);
-  if(r.paid&&exOf(r)>0)PR.push(["ফেরত পাবেন",money(exOf(r))]);
-  if(KS.length>1)KS.forEach((p,i)=>PR.push(["কিস্তি "+(i+1),money(p.amt)+" · "+p.method+" → "+(p.rcvName||"—")+(p.rcvNum?" · "+p.rcvNum:"")+(p.trx?" · "+p.trx:"")]));
-  else if(r.paid&&r.method){PR.push(["পেমেন্ট মাধ্যম",r.method==="Cash"?"ক্যাশ":r.method]);if(r.rcvName)PR.push(["প্রাপকের নাম",r.rcvName]);if(r.rcvNum)PR.push(["প্রাপকের নম্বর",r.rcvNum]);if(r.trx)PR.push(["TrxID",r.trx])}
-  const W=900,H=1360+Math.max(0,PR.length-7)*44,c=document.createElement("canvas"),S=2;c.width=W*S;c.height=H*S;
+  if(r.paid&&!r.gone&&exOf(r)>0)PR.push(["ফেরত পাবেন",money(exOf(r))]);
+  if(KS.length>1)KS.forEach((p,i)=>PR.push(["কিস্তি "+(i+1),[money(p.amt),p.method,p.rcvName,p.rcvNum,p.trx].filter(Boolean).join(" · ")]));
+  else{const p=r.paid&&r.method;PR.push(["পেমেন্ট মাধ্যম",p?(r.method==="Cash"?"ক্যাশ":r.method):"—"],["গ্রহীতার নাম",p&&r.rcvName||"—"],["গ্রহীতার নম্বর",p&&r.rcvNum||"—"]);if(p&&r.trx)PR.push(["TrxID",r.trx])}
+  const W=1000,H=912+PR.length*42+414,c=document.createElement("canvas"),S=2;c.width=W*S;c.height=H*S;
   const x=c.getContext("2d");x.scale(S,S);x.textBaseline="middle";
-  const BL="#0d47a8",GD="#d4af37",INK="#14161f",MUT="#5b6478";
-  const T=(t,px,py,sz,col,w,al,mw)=>{x.font=(w||400)+" "+sz+'px "Noto Sans Bengali",system-ui,sans-serif';x.fillStyle=col||INK;x.textAlign=al||"left";x.fillText(String(t),px,py,mw)};
-  const box=(px,py,w,hh,fill,line)=>{x.beginPath();x.roundRect?x.roundRect(px,py,w,hh,12):x.rect(px,py,w,hh);x.fillStyle=fill;x.fill();if(line){x.strokeStyle=line;x.lineWidth=1.5;x.stroke()}};
-  const badge=(t,right,py,bg,fg)=>{x.font='700 20px "Noto Sans Bengali",sans-serif';const w=x.measureText(t).width+36;box(right-w,py-20,w,40,bg);T(t,right-w/2,py,20,fg,700,"center")};
+  const BL="#0d47a8",BL2="#1f6fe5",GD="#d4af37",NV="#08285f",INK="#14161f",MUT="#596275",team=CFG.team||"Team Jersey";
+  const T=(t,px,py,sz,col,wt,al,mw,f)=>{x.font=(wt||400)+" "+sz+"px "+(f||BF);x.fillStyle=col||INK;x.textAlign=al||"left";x.fillText(String(t),px,py,mw)};
+  const path=(px,py,w,hh,rad)=>{x.beginPath();x.roundRect?x.roundRect(px,py,w,hh,rad):x.rect(px,py,w,hh)};
+  const box=(px,py,w,hh,fill,line,rad)=>{path(px,py,w,hh,rad==null?12:rad);x.fillStyle=fill;x.fill();if(line){x.strokeStyle=line;x.lineWidth=1.5;x.stroke()}};
+  const frame=(m,col,lw)=>{x.strokeStyle=col;x.lineWidth=lw;x.strokeRect(m,m,W-m*2,H-m*2)};
   x.fillStyle="#fff";x.fillRect(0,0,W,H);
-  const g=x.createLinearGradient(0,0,W,210);g.addColorStop(0,BL);g.addColorStop(1,"#1f6fe5");
-  x.fillStyle=g;x.fillRect(0,0,W,210);x.fillStyle=GD;x.fillRect(0,210,W,8);
-  let lx=44;
-  if(CFG.logo)try{const im=new Image();im.src=CFG.logo;await im.decode();const k=Math.min(72/im.width,72/im.height);x.drawImage(im,44,26,im.width*k,im.height*k);lx=132}catch(e){}
-  T(CFG.team||"Team Jersey",lx,62,38,"#fff",700,"left",700-lx);
-  T("OFFICIAL REGISTRATION FORM / আবেদনপত্র",44,114,24,"#ffe9a3",700);
-  T("Form No: "+r.id+"     তারিখ ও সময়: "+r.date,44,170,21,"#fff");
-  badge(r.pend?"PENDING":"VERIFIED",W-44,62,r.pend?GD:"#1f9d55",r.pend?INK:"#fff");
-  let y=256;
-  const head=t=>{x.fillStyle=GD;x.fillRect(44,y-14,6,28);T(t,62,y,25,BL,700);y+=34};
-  const row=(k,v)=>{T(k,62,y+18,22,MUT);T(v,W-62,y+18,23,INK,700,"right",500);x.fillStyle="#e6ebf5";x.fillRect(44,y+39,W-88,1);y+=44};
-  head("আবেদনকারীর তথ্য");
-  row("পুরো নাম",r.name);row("মোবাইল নম্বর",r.phone);
-  y+=36;head("জার্সির বিবরণ");
-  [["জার্সির নাম",r.jname],["জার্সি নম্বর",r.num],["হাতার ধরন",SL[r.sleeve]||r.sleeve],["সাইজ",r.size]].forEach((a,i)=>{
-    const px=44+(i%2)*414,py=y+Math.floor(i/2)*112;box(px,py,398,98,"#f2f7ff",GD);T(a[0],px+20,py+27,20,MUT);T(a[1],px+20,py+67,32,BL,700,"left",358)});
-  y+=260;head("পেমেন্টের তথ্য");
-  PR.forEach(a=>row(a[0],a[1]));
-  T("স্ট্যাটাস",62,y+26,22,MUT);
-  const st=!r.paid?["Unpaid","#c62828"]:due>0?["Partial","#b26a00"]:["Paid","#1f9d55"];badge(st[0],W-62,y+26,st[1],"#fff");
-  box(44,H-260,W-88,58,"#fff8e1",GD);T("উপরের সকল তথ্য সঠিক এবং অ্যাডমিন যাচাইয়ের পর অর্ডারটি চূড়ান্ত হবে।",W/2,H-231,21,INK,700,"center",W-130);
-  [[60,"আবেদনকারীর স্বাক্ষর"],[540,"অ্যাডমিন যাচাই/সিল"]].forEach(a=>{x.fillStyle=INK;x.fillRect(a[0],H-90,300,1.5);T(a[1],a[0]+150,H-62,20,MUT,400,"center")});
-  x.strokeStyle=GD;x.lineWidth=6;x.strokeRect(3,3,W-6,H-6);
+  x.save();x.translate(W/2,H*.56);x.rotate(-.5);x.globalAlpha=.045;T(team,0,0,120,BL,800,"center",900,EN);x.restore();
+  const g=x.createLinearGradient(40,0,W-40,0);g.addColorStop(0,BL);g.addColorStop(1,BL2);
+  x.fillStyle=g;x.fillRect(40,40,W-80,205);x.fillStyle=GD;x.fillRect(40,245,W-80,6);
+  let lx=68;
+  if(CFG.logo)try{const im=new Image();im.src=CFG.logo;await im.decode();const k=Math.min(84/im.width,84/im.height);box(64,58,96,96,"#fff",GD);x.drawImage(im,112-im.width*k/2,106-im.height*k/2,im.width*k,im.height*k);lx=180}catch(e){}
+  T(team,lx,90,36,"#fff",800,"left",700-lx,EN);
+  T("OFFICIAL REGISTRATION FORM",lx,132,20,"#ffe9a3",600,"left",700-lx,EN);
+  T("Form No: "+r.id,68,212,23,"#fff",800,"left",360,EN);T("তারিখ ও সময়: "+r.date,W-68,212,21,"#fff",600,"right",480);
+  const st=r.gone?["CANCELLED","#dc2626"]:r.pend?["PENDING","#b26a00"]:["VERIFIED","#15803d"];
+  x.save();x.translate(W-165,108);x.rotate(-.07);box(-100,-33,200,66,"#fff",st[1],33);path(-92,-26,184,52,26);x.strokeStyle=st[1];x.lineWidth=2;x.stroke();T(st[0],0,1,22,st[1],800,"center",160,EN);x.restore();
+  const head=(t,y)=>{box(56,y-15,7,30,GD,null,3);T(t,76,y,25,BL,700);x.fillStyle="#e3c976";x.fillRect(56,y+23,W-112,1)};
+  const cell=(k,v,px,py,w,hh)=>{box(px,py,w,hh,"rgba(31,111,229,.06)","#cbd9f2");T(k,px+16,py+22,17,MUT,600,"left",w-32);T(v,px+16,py+hh-23,25,INK,700,"left",w-32)};
+  head("আবেদনকারীর তথ্য · Applicant Details",285);
+  cell("পূর্ণ নাম",r.name,56,322,436,74);cell("মোবাইল নম্বর",r.phone,508,322,436,74);
+  cell("আবেদন জমার তারিখ",String(r.date).split(",")[0],56,408,436,74);cell("ব্যাচ",CFG.batch||"—",508,408,436,74);
+  head("জার্সি ও টিম তথ্য · Jersey Details",525);
+  box(56,562,500,270,NV,GD,18);
+  T("JERSEY PREVIEW",306,592,15,GD,600,"center",440,EN);
+  T(r.jname,306,640,44,"#fff",800,"center",450,EN);
+  T(r.num,306,742,128,GD,800,"center",450,EN);
+  cell("হাতা (Sleeve)",SL[r.sleeve]||r.sleeve,572,562,372,82);cell("সাইজ (Size)",r.size,572,656,372,82);cell("টিম",team,572,750,372,82);
+  head("পেমেন্ট বিবরণ · Payment Summary",875);
+  let y=912;
+  PR.forEach((a,i)=>{if(i%2===0)box(56,y,W-112,42,"rgba(31,111,229,.06)",null,6);T(a[0],76,y+21,20,MUT,600,"left",300);T(a[1],W-76,y+21,22,INK,700,"right",520);y+=42});
+  const ps=r.gone?["CANCELLED","#dc2626"]:!r.paid?["UNPAID","#c62828"]:due>0?["PARTIAL","#b26a00"]:["PAID","#15803d"];
+  T("পেমেন্ট স্ট্যাটাস",76,y+30,20,MUT,600);box(W-236,y+10,160,40,ps[1],null,20);T(ps[0],W-156,y+31,19,"#fff",800,"center",140,EN);
+  y+=66;box(56,y,W-112,112,"#fff8e1",GD);
+  ["আমি ঘোষণা করছি যে উপরের সকল তথ্য সঠিক।","অ্যাডমিন যাচাইয়ের পর অর্ডার ও পেমেন্ট চূড়ান্ত বলে গণ্য হবে।","জার্সি গ্রহণের সময় এই আবেদনপত্র বা Form No সঙ্গে রাখুন।"].forEach((t,i)=>T("• "+t,78,y+26+i*30,20,INK,i?400:600,"left",840));
+  let s=0;for(const ch of String(r.id))s=(s*31+ch.charCodeAt(0))>>>0;
+  x.fillStyle=INK;for(let bx=290;bx<700;){s=(s*1664525+1013904223)>>>0;const w=2+(s>>>24)%4;x.fillRect(bx,H-210,w,42);bx+=w+2+(s>>>20)%3}
+  T(r.id,W/2,H-150,17,MUT,600,"center",400,EN);
+  [[90,"আবেদনকারীর স্বাক্ষর"],[610,"কর্তৃপক্ষের/অ্যাডমিনের স্বাক্ষর"]].forEach(a=>{x.fillStyle=INK;x.fillRect(a[0],H-92,300,1.5);T(a[1],a[0]+150,H-68,19,MUT,600,"center",300)});
+  frame(14,BL,8);frame(26,GD,3);
+  x.fillStyle=GD;[[14,14,1,1],[W-14,14,-1,1],[14,H-14,1,-1],[W-14,H-14,-1,-1]].forEach(a=>{x.fillRect(a[0],a[1],a[2]*46,a[3]*9);x.fillRect(a[0],a[1],a[2]*9,a[3]*46)});
   return c;
 }
 function rfPrint(){document.body.classList.add("rfp");window.print();setTimeout(()=>document.body.classList.remove("rfp"),1000)}
