@@ -700,9 +700,9 @@ html body .sheet .chips,html body .sheet input.f{margin-bottom:2px}
           <label>💳 পেমেন্ট মাধ্যম <span class="req">*</span></label>
           <div class="chips" id="method"></div><div class="msg" id="e_method"></div>
           <div id="mFields" class="hide">
-            <div id="gName"><label id="lName">👤 কাকে দিয়েছেন (নাম) <span class="req">*</span></label><input type="text" id="rcvName" list="rcvList" placeholder="গ্রহীতার নাম" autocomplete="off"><div class="msg"></div></div>
-            <div id="gNum"><label id="lNum">📱 গ্রহীতার নম্বর <span class="req">*</span></label><input type="tel" id="rcvNum" placeholder="01XXXXXXXXX" maxlength="11" inputmode="numeric"><div class="msg"></div></div>
-            <div id="gSend"><label>📤 আপনি যে নম্বর থেকে পাঠিয়েছেন (ঐচ্ছিক)</label><input type="tel" id="sendNum" placeholder="01XXXXXXXXX" maxlength="11" inputmode="numeric"><div class="msg"></div></div>
+            <div id="gName"><label id="lName">👤 কাকে দিয়েছেন (নাম) <span class="req">*</span></label><input type="text" id="rcvName" name="jr-payee-title" autocorrect="off" spellcheck="false" placeholder="গ্রহীতার নাম" autocomplete="off"><div class="msg"></div></div>
+            <div id="gNum"><label id="lNum">📱 গ্রহীতার নম্বর <span class="req">*</span></label><input type="tel" id="rcvNum" name="jr-payee-digits" autocomplete="off" placeholder="01XXXXXXXXX" maxlength="11" inputmode="numeric"><div class="msg"></div></div>
+            <div id="gSend"><label>📤 আপনি যে নম্বর থেকে পাঠিয়েছেন (ঐচ্ছিক)</label><input type="tel" id="sendNum" name="jr-sender-digits" autocomplete="off" placeholder="01XXXXXXXXX" maxlength="11" inputmode="numeric"><div class="msg"></div></div>
             <div id="gTrx"><label>🧾 TrxID (ঐচ্ছিক)</label><input type="text" id="trx" placeholder="যেমন: 9A7B6C5D4E"><div class="msg"></div></div>
           </div>
         </div>
@@ -817,7 +817,7 @@ const SKEY="jersey_pub_regs_v1",CKEY="jersey_pub_cfg_v1";
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const bn=n=>String(n).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
 function h(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
-let CFG={full:320,half:300,note:"bKash: 01516571152",batch:"24"},DB=[];
+let CFG={full:320,half:300,note:"",batch:"24"},DB=[];
 let UNDO=null,VIS=[];const SEL=new Set();
 try{Object.assign(CFG,JSON.parse(localStorage.getItem(CKEY)||"{}"))}catch(e){}
 try{DB=JSON.parse(localStorage.getItem(SKEY)||"[]")}catch(e){DB=[]}
@@ -1359,7 +1359,8 @@ function tickCd(){
   $("#cdE").textContent="Ends: "+new Date(CFG.tm.end).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"});
   $("#cdCard").classList.toggle("urg",CFG.tm.end-Date.now()<864e5)}
 setInterval(tickCd,1000);
-function pays(){if(!Array.isArray(CFG.pays)){CFG.pays=CFG.note?[{m:"",n:CFG.note}]:[];CFG.note="";saveCfg()}return CFG.pays}
+function pays(){if(!Array.isArray(CFG.pays)){CFG.pays=CFG.note?[{m:"",n:CFG.note}]:[];CFG.note="";saveCfg()}if(CFG.pays.some(oldPay)){CFG.pays=CFG.pays.filter(p=>!oldPay(p));saveCfg()}return CFG.pays}
+function oldPay(p){return !p.name&&String(p.n).replace(/\D/g,"")==="01516571"+"152"}
 function payText(sep){return pays().map(p=>(p.name?p.name+" · ":"")+(p.m?p.m+": ":"")+p.n).join(sep||"\n")}
 function paysUI(){const l=$("#payList");l.textContent="";pays().forEach((p,i)=>{const d=h("div","pi"),x=h("button","","✕");x.setAttribute("aria-label","মুছুন");x.onclick=()=>{logS("পেমেন্ট নম্বর মুছে ফেলা: "+(p.m?p.m+" ":"")+p.n);CFG.pays.splice(i,1);saveCfg();initForm();paysUI();toast("মুছে ফেলা হয়েছে")};d.append(h("b","",p.m||"📲"),h("span","",(p.name?p.name+" · ":"")+p.n),x);l.appendChild(d)})}
 $("#payAdd").onclick=()=>{const n=$("#payN").value.trim();if(!n){toast("নম্বর লিখুন");return}pays().push({m:$("#payM").value,n});logS("পেমেন্ট নম্বর যোগ: "+($("#payM").value?$("#payM").value+" ":"")+n);saveCfg();$("#payN").value="";initForm();paysUI();toast("যোগ হয়েছে ✓")};
@@ -1958,18 +1959,22 @@ async function rfDraw(r){
   x.fillStyle=GD;[[14,14,1,1],[W-14,14,-1,1],[14,H-14,1,-1],[W-14,H-14,-1,-1]].forEach(a=>{x.fillRect(a[0],a[1],a[2]*46,a[3]*9);x.fillRect(a[0],a[1],a[2]*9,a[3]*46)});
   return c;
 }
-function rfPrint(){document.body.classList.add("rfp");window.print();setTimeout(()=>document.body.classList.remove("rfp"),1000)}
 async function rfOpen(r){
   const old=$("#rfView");if(old)old.remove();
-  let c;try{c=await rfDraw(r)}catch(e){rfPrint();return}
-  const v=h("div"),w=h("div"),im=h("img"),dl=h("button","","⬇ Form ডাউনলোড করুন"),x=h("button","","বন্ধ করুন");
-  v.id="rfView";im.alt="Registration Form";im.src=c.toDataURL("image/png");dl.type=x.type="button";
-  dl.onclick=()=>{dl.disabled=true;
-    new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("png")),"image/png"))
-    .then(b=>saveBlob(b,"registration-form-"+r.id+".png")).then(()=>toast("ডাউনলোড শুরু হয়েছে ✓"))
-    .catch(e=>{if(!e||e.code!=="declined")rfPrint()}).finally(()=>{dl.disabled=false})};
+  let c,png,pdf;
+  try{c=await rfDraw(r);
+    const blob=(t,q)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("blob")),t,q));
+    png=await blob("image/png");
+    pdf=buildPdf([new Uint8Array(await (await blob("image/jpeg",.95)).arrayBuffer())],c.width,c.height,595,595*c.height/c.width);
+  }catch(e){toast("আবেদনপত্র তৈরি করা যায়নি, আবার চেষ্টা করুন");return}
+  const v=h("div"),w=h("div"),im=h("img"),dl=h("button","","↓ আবেদনপত্র ডাউনলোড (PDF + Image)"),x=h("button","rfx","✕");
+  v.id="rfView";im.alt="Registration Form";im.src=c.toDataURL("image/png");dl.type=x.type="button";x.setAttribute("aria-label","বন্ধ করুন");
+  dl.onclick=async()=>{dl.disabled=true;const name="registration-form-"+r.id;
+    try{await saveBlob(png,name+".png");await new Promise(ok=>setTimeout(ok,400));await saveBlob(pdf,name+".pdf");toast("Image ও PDF ডাউনলোড শুরু হয়েছে ✓")}
+    catch(e){toast(e&&e.code==="declined"?"ডাউনলোড বাতিল করা হয়েছে":"ডাউনলোড করা যায়নি, আবার চেষ্টা করুন")}
+    finally{dl.disabled=false}};
   x.onclick=()=>v.remove();
-  w.append(im,dl,x);v.appendChild(w);document.body.appendChild(v);
+  w.append(x,im,dl);v.appendChild(w);document.body.appendChild(v);
 }
 async function makeForm(r){
   const c=await rfDraw(r);
@@ -2069,7 +2074,7 @@ function payUI(){
   rcvListUI();
 }
 document.addEventListener("input",e=>{const i=e.target;if(i&&i.type==="tel"&&/[০-৯]/.test(i.value))i.value=i.value.replace(/[০-৯]/g,d=>"০১২৩৪৫৬৭৮৯".indexOf(d))},true);
-setBg("reg");initForm();payUI();$("#pAmt").addEventListener("input",()=>{$("#e_pamt").textContent="";pHint()});applyOpen();autoNum($("#rcvName"),$("#rcvNum"));
+setBg("reg");initForm();payUI();$("#pAmt").addEventListener("input",()=>{$("#e_pamt").textContent="";pHint()});applyOpen();
 </script>
 <style>html body .chip.pm-b{border:2px solid #e2136e!important;color:#e2136e!important}html body .chip.pm-b::before{content:"📱 "}html body .chip.pm-b.on{background:#e2136e!important;color:#fff!important}html body .chip.pm-b.on small{color:#fff!important}html body .chip.pm-n{border:2px solid #ec6b1f!important;color:#ec6b1f!important}html body .chip.pm-n::before{content:"📱 "}html body .chip.pm-n.on{background:#ec6b1f!important;color:#fff!important}html body .chip.pm-n.on small{color:#fff!important}html body .chip.pm-c{border:2px solid #15803d!important;color:#15803d!important}html body .chip.pm-c::before{content:"💵 "}html body .chip.pm-c.on{background:#15803d!important;color:#fff!important}html body .chip.pm-c.on small{color:#fff!important}</style>
 <style id="pmStyle"></style>
@@ -2238,9 +2243,8 @@ $("#chgPass").onclick=()=>{const v=$("#newPass").value;if(v.length<8){toast("ক
 #rfView{position:fixed;inset:0;z-index:9999;overflow:auto;padding:14px;background:rgba(6,16,40,.92)}
 #rfView>div{max-width:560px;margin:auto}
 #rfView img{display:block;width:100%;border-radius:10px}
-#rfView button{width:100%;margin-top:10px;padding:14px;border-radius:14px;border:2px solid #d4af37;font:700 16px "Noto Sans Bengali",sans-serif;cursor:pointer;background:#d4af37;color:#111}
-#rfView button+button{background:transparent;color:#fff}
-@media print{body.rfp>*:not(#rfView){display:none!important}body.rfp #rfView{position:static;background:none;padding:0;overflow:visible}body.rfp #rfView button{display:none}}
+#rfView button{width:100%;margin-top:10px;padding:15px;border-radius:14px;border:2px solid #d4af37;font:700 16px "Hind Siliguri","Noto Sans Bengali",sans-serif;cursor:pointer;background:linear-gradient(135deg,#1f6fe5,#0d47a8);color:#fff}
+#rfView button.rfx{display:block;width:44px;height:44px;margin:0 0 8px auto;padding:0;border-radius:50%;background:transparent}
 </style>
 </body>
 </html>
