@@ -1915,7 +1915,7 @@ async function rfDraw(r){
   if(r.paid&&!r.gone&&exOf(r)>0)PR.push(["ফেরত পাবেন",money(exOf(r))]);
   if(KS.length>1)KS.forEach((p,i)=>PR.push(["কিস্তি "+(i+1),[money(p.amt),p.method,p.rcvName,p.rcvNum,p.trx].filter(Boolean).join(" · ")]));
   else{const p=r.paid&&r.method;PR.push(["পেমেন্ট মাধ্যম",p?(r.method==="Cash"?"ক্যাশ":r.method):"—"],["গ্রহীতার নাম",p&&r.rcvName||"—"],["গ্রহীতার নম্বর",p&&r.rcvNum||"—"]);if(p&&r.trx)PR.push(["TrxID",r.trx])}
-  const W=1000,H=912+PR.length*42+414,c=document.createElement("canvas"),S=2;c.width=W*S;c.height=H*S;
+  const W=1000,H=912+PR.length*42+444,c=document.createElement("canvas"),S=2;c.width=W*S;c.height=H*S;
   const x=c.getContext("2d");x.scale(S,S);x.textBaseline="middle";
   const BL="#0d47a8",BL2="#1f6fe5",GD="#d4af37",NV="#08285f",INK="#14161f",MUT="#596275",team=CFG.team||"Team Jersey";
   const T=(t,px,py,sz,col,wt,al,mw,f)=>{x.font=(wt||400)+" "+sz+"px "+(f||BF);x.fillStyle=col||INK;x.textAlign=al||"left";x.fillText(String(t),px,py,mw)};
@@ -1924,8 +1924,11 @@ async function rfDraw(r){
   const frame=(m,col,lw)=>{x.strokeStyle=col;x.lineWidth=lw;x.strokeRect(m,m,W-m*2,H-m*2)};
   x.fillStyle="#fff";x.fillRect(0,0,W,H);
   x.save();x.translate(W/2,H*.56);x.rotate(-.5);x.globalAlpha=.045;T(team,0,0,120,BL,800,"center",900,EN);x.restore();
-  const g=x.createLinearGradient(40,0,W-40,0);g.addColorStop(0,BL);g.addColorStop(1,BL2);
-  x.fillStyle=g;x.fillRect(40,40,W-80,205);x.fillStyle=GD;x.fillRect(40,245,W-80,6);
+  const g=x.createLinearGradient(40,40,W-40,245);g.addColorStop(0,NV);g.addColorStop(.5,BL);g.addColorStop(1,BL2);
+  x.fillStyle=g;x.fillRect(40,40,W-80,205);
+  x.save();x.beginPath();x.rect(40,40,W-80,205);x.clip();x.fillStyle="rgba(255,255,255,.055)";
+  [520,600,650,830,870].forEach((sx,i)=>{const w=i%2?20:44;x.beginPath();x.moveTo(sx,245);x.lineTo(sx+110,40);x.lineTo(sx+110+w,40);x.lineTo(sx+w,245);x.fill()});x.restore();
+  const mg=x.createLinearGradient(40,0,W-40,0);[[0,"#9c7a1c"],[.25,"#f8e7a1"],[.5,GD],[.75,"#fff1b8"],[1,"#9c7a1c"]].forEach(a=>mg.addColorStop(a[0],a[1]));x.fillStyle=mg;x.fillRect(40,245,W-80,4);
   let lx=68;
   if(CFG.logo)try{const im=new Image();im.src=CFG.logo;await im.decode();const k=Math.min(84/im.width,84/im.height);box(64,58,96,96,"#fff",GD);x.drawImage(im,112-im.width*k/2,106-im.height*k/2,im.width*k,im.height*k);lx=180}catch(e){}
   T(team,lx,90,36,"#fff",800,"left",700-lx,EN);
@@ -1940,23 +1943,32 @@ async function rfDraw(r){
   cell("আবেদন জমার তারিখ",String(r.date).split(",")[0],56,408,436,74);cell("ব্যাচ",CFG.batch||"—",508,408,436,74);
   head("জার্সি ও টিম তথ্য · Jersey Details",525);
   box(56,562,500,270,NV,GD,18);
+  x.save();path(56,562,500,270,18);x.clip();
+  const rg=x.createRadialGradient(306,735,10,306,735,210);rg.addColorStop(0,"rgba(70,140,255,.5)");rg.addColorStop(1,"rgba(70,140,255,0)");x.fillStyle=rg;x.fillRect(56,562,500,270);
+  x.fillStyle="rgba(255,255,255,.07)";for(let py=574;py<832;py+=14)for(let px=68+(py%28?7:0);px<556;px+=14)x.fillRect(px,py,2,2);
+  x.restore();path(64,570,484,254,12);x.strokeStyle="rgba(212,175,55,.55)";x.lineWidth=1;x.stroke();
   T("JERSEY PREVIEW",306,592,15,GD,600,"center",440,EN);
   T(r.jname,306,640,44,"#fff",800,"center",450,EN);
   T(r.num,306,742,128,GD,800,"center",450,EN);
   cell("হাতা (Sleeve)",SL[r.sleeve]||r.sleeve,572,562,372,82);cell("সাইজ (Size)",r.size,572,656,372,82);cell("টিম",team,572,750,372,82);
   head("পেমেন্ট বিবরণ · Payment Summary",875);
   let y=912;
-  PR.forEach((a,i)=>{if(i%2===0)box(56,y,W-112,42,"rgba(31,111,229,.06)",null,6);T(a[0],76,y+21,20,MUT,600,"left",300);T(a[1],W-76,y+21,22,INK,700,"right",520);y+=42});
+  PR.forEach((a,i)=>{const isDue=i===2&&!r.gone,tone=isDue?(due>0?["#fdecec","#c62828"]:["#e8f6ec","#15803d"]):null;
+    if(tone){box(56,y+1,W-112,40,tone[0],null,6);box(56,y+1,6,40,tone[1],null,3)}
+    else if(i===0)box(56,y,W-112,42,"#e7effd",null,6);
+    else if(i%2===0)box(56,y,W-112,42,"rgba(31,111,229,.06)",null,6);
+    T(a[0],76,y+21,20,tone?tone[1]:i<2?INK:MUT,i<3?700:600,"left",300);T(a[1],W-76,y+21,i<3?25:22,tone?tone[1]:i===0?BL:INK,700,"right",520);y+=42});
   const ps=r.gone?["CANCELLED","#dc2626"]:!r.paid?["UNPAID","#c62828"]:due>0?["PARTIAL","#b26a00"]:["PAID","#15803d"];
   T("পেমেন্ট স্ট্যাটাস",76,y+30,20,MUT,600);box(W-236,y+10,160,40,ps[1],null,20);T(ps[0],W-156,y+31,19,"#fff",800,"center",140,EN);
   y+=66;box(56,y,W-112,112,"#fff8e1",GD);
   ["আমি ঘোষণা করছি যে উপরের সকল তথ্য সঠিক।","অ্যাডমিন যাচাইয়ের পর অর্ডার ও পেমেন্ট চূড়ান্ত বলে গণ্য হবে।","জার্সি গ্রহণের সময় এই আবেদনপত্র বা Form No সঙ্গে রাখুন।"].forEach((t,i)=>T("• "+t,78,y+26+i*30,20,INK,i?400:600,"left",840));
   let s=0;for(const ch of String(r.id))s=(s*31+ch.charCodeAt(0))>>>0;
-  x.fillStyle=INK;for(let bx=290;bx<700;){s=(s*1664525+1013904223)>>>0;const w=2+(s>>>24)%4;x.fillRect(bx,H-210,w,42);bx+=w+2+(s>>>20)%3}
-  T(r.id,W/2,H-150,17,MUT,600,"center",400,EN);
+  x.fillStyle=INK;x.fillStyle="#e3c976";x.fillRect(90,H-219,175,1);x.fillRect(W-265,H-219,175,1);x.fillStyle=INK;for(let bx=290;bx<700;){s=(s*1664525+1013904223)>>>0;const w=2+(s>>>24)%4;x.fillRect(bx,H-240,w,42);bx+=w+2+(s>>>20)%3}
+  T(r.id,W/2,H-180,17,MUT,600,"center",400,EN);
   [[90,"আবেদনকারীর স্বাক্ষর"],[610,"কর্তৃপক্ষের/অ্যাডমিনের স্বাক্ষর"]].forEach(a=>{x.fillStyle=INK;x.fillRect(a[0],H-92,300,1.5);T(a[1],a[0]+150,H-68,19,MUT,600,"center",300)});
   frame(14,BL,8);frame(26,GD,3);
   x.fillStyle=GD;[[14,14,1,1],[W-14,14,-1,1],[14,H-14,1,-1],[W-14,H-14,-1,-1]].forEach(a=>{x.fillRect(a[0],a[1],a[2]*46,a[3]*9);x.fillRect(a[0],a[1],a[2]*9,a[3]*46)});
+  x.strokeStyle=GD;x.lineWidth=1.5;[[34,34,1,1],[W-34,34,-1,1],[34,H-34,1,-1],[W-34,H-34,-1,-1]].forEach(a=>{x.beginPath();x.moveTo(a[0]+a[2]*30,a[1]);x.lineTo(a[0],a[1]);x.lineTo(a[0],a[1]+a[3]*30);x.stroke()});
   return c;
 }
 async function rfOpen(r){
