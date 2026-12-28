@@ -2286,15 +2286,19 @@ $("#chgPass").onclick=()=>{const v=$("#newPass").value;if(v.length<8){toast("ক
 html body #cdCard{background:linear-gradient(160deg,#0a2463,#0d47a8 60%,#1f6fe5)!important;border:2px solid #d4af37!important}
 html body #cdCard h2{color:#ffe9a3!important}html body #cdCard small,html body #cdCard .cdg span{color:#fff!important}
 html body #cdCard.urg{background:linear-gradient(160deg,#7f1010,#c62828)!important}
-html body #cdCard .fl2{gap:3px}
-html body #cdCard .sf{--h:clamp(42px,13vw,54px);position:relative;display:block;flex:none;width:clamp(25px,8vw,36px);height:var(--h);perspective:300px;font-style:normal;filter:drop-shadow(0 5px 6px rgba(0,0,0,.35))}
+html body #cdCard .fl2{gap:4px}
+html body #cdCard .sf{--h:46px;position:relative;display:block;flex:none;width:clamp(25px,8vw,36px);height:var(--h);perspective:420px;font-style:normal;border-radius:8px;box-shadow:0 5px 8px rgba(0,0,0,.35)}
+@media(min-width:380px){html body #cdCard .sf{--h:54px}}
 .sf>i{position:absolute;left:0;top:0;width:100%;height:calc(var(--h) / 2);overflow:hidden;background:#fff;border-radius:8px 8px 0 0;font-style:normal;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.sf>.l,.sf>.fl{top:calc(var(--h) / 2);border-radius:0 0 8px 8px;background:#eef4ff;border-top:1px solid #d4af37;box-sizing:border-box}
+.sf>.l,.sf>.fl{top:calc(var(--h) / 2);border-radius:0 0 8px 8px;background:#eef4ff}
+.sf::after{content:"";position:absolute;left:0;right:0;top:calc(var(--h) / 2);height:1px;background:rgba(10,36,99,.14);z-index:3}
 html body #cdCard .sf b{display:block;height:var(--h);margin:0;padding:0;font:400 clamp(23px,7.2vw,32px)/var(--h) "Anton","Bebas Neue",sans-serif!important;letter-spacing:0;text-align:center;color:#0a2463!important}
-html body #cdCard .sf>.l b,html body #cdCard .sf>.fl b{margin-top:calc(var(--h) / -2 - 1px)}
-.sf>.fu{transform-origin:bottom}.sf>.fl{transform-origin:top;transform:rotateX(90deg)}
-.sf.go>.fu{animation:sfu .22s ease-in forwards}.sf.go>.fl{animation:sfl .4s .22s cubic-bezier(.34,1.56,.64,1) forwards}
-@keyframes sfu{to{transform:rotateX(-90deg)}}@keyframes sfl{to{transform:rotateX(0)}}
+html body #cdCard .sf>.l b,html body #cdCard .sf>.fl b{margin-top:calc(var(--h) / -2)}
+.sf>.fu{transform-origin:50% 100%}.sf>.fl{transform-origin:50% 0;transform:rotateX(90deg);visibility:hidden}
+html body #cdCard .sf.go>.fu{animation:sfu .22s cubic-bezier(.55,0,1,.6) forwards!important}
+html body #cdCard .sf.go>.fl{animation:sfl .4s linear .22s forwards!important}
+@keyframes sfu{from{transform:rotateX(0);filter:brightness(1)}to{transform:rotateX(-90deg);filter:brightness(.65);visibility:hidden}}
+@keyframes sfl{0%{visibility:visible;transform:rotateX(90deg);filter:brightness(.65);animation-timing-function:cubic-bezier(.34,1.56,.64,1)}50%{transform:rotateX(0);filter:brightness(1);animation-timing-function:ease-out}68%{transform:rotateX(38deg);animation-timing-function:ease-in}84%{transform:rotateX(0);animation-timing-function:ease-out}92%{transform:rotateX(14deg);animation-timing-function:ease-in}100%{visibility:visible;transform:rotateX(0)}}
 </style>
 </body>
 </html>
