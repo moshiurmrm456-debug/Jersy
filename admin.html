@@ -810,6 +810,10 @@ html body .sheet .chips,html body .sheet input.f{margin-bottom:2px}
         <div class="hint" style="margin:8px 2px 0">সোজা সামনে থেকে তোলা/ডিজাইন করা জার্সির ছবি সবচেয়ে ভালো কাজ করে। ব্যাকগ্রাউন্ড অটো কাটা হবে (উপরের সেটিং)। ছবি না দিলে নীল-সাদা ডিফল্ট ডিজাইন দেখাবে।</div>
       </div>
       <div class="card"><h2>📝 নতুন রেজিস্ট্রেশন</h2><div class="chips" id="openBox"></div></div>
+      <div class="card"><h2>🚀 রেজিস্ট্রেশন শুরুর টাইমার (Start Time)</h2>
+        <div class="chips" id="stBox"></div>
+        <input type="datetime-local" id="stStart" class="f">
+        <div class="hint" id="stInfo" style="margin:8px 2px 0"></div></div>
       <div class="card"><h2>⏳ টাইমার মোড <span id="tmBadge" class="tmb off">● OFF</span></h2>
         <div class="chips" id="tmBox"></div>
         <label>কত তারিখ ও সময় পর্যন্ত খোলা থাকবে</label>
@@ -1256,7 +1260,7 @@ try{document.fonts.load('20px "Bebas Neue"');document.fonts.load('20px Anton');d
 
 const phoneOk=v=>/^01[3-9]\d{8}$/.test(v);
 $("#submit").onclick=()=>{
-  if(CFG.open===false||tmExp()){applyOpen();toast("রেজিস্ট্রেশন বন্ধ হয়ে গেছে");return}
+  if(CFG.open===false||tmExp()||stWait()){applyOpen();toast("রেজিস্ট্রেশন বন্ধ হয়ে গেছে");return}
   let e=false;
   const name=$("#name").value.trim(),phone=$("#phone").value.trim(),jn=$("#jname").value.trim().toUpperCase(),num=$("#jnum").value.trim();
   if(!name)e=bad("name","নাম আবশ্যক");
@@ -1374,35 +1378,37 @@ function bulkUI(){const n=SEL.size;$("#bulk").classList.toggle("hide",!n);$("#se
 function bulk(fn){snap();DB.forEach(r=>{if(SEL.has(r.id))fn(r)});save();render();toast("আপডেট হয়েছে ✓")}
 function twoTap(b,label,fn){if(!b.dataset.s){b.dataset.s=1;const o=b.textContent;b.textContent=label;setTimeout(()=>{delete b.dataset.s;b.textContent=o},2500);return}delete b.dataset.s;fn()}
 const tmOn=()=>!!(CFG.tm&&CFG.tm.on&&CFG.tm.end>0),tmExp=()=>tmOn()&&CFG.tm.end-Date.now()<=0;
+const stOn=()=>!!(CFG.tm&&CFG.tm.sOn&&CFG.tm.start>0),stWait=()=>stOn()&&CFG.tm.start>Date.now();
 const dayKey=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
 const toLocalInp=ms=>{const d=new Date(ms-new Date(ms).getTimezoneOffset()*6e4);return d.toISOString().slice(0,16)};
 function applyOpen(){
   if(!$("#receiptView").classList.contains("hide")){$("#cdCard").classList.add("hide");return}
-  const ex=tmExp(),o=CFG.open!==false&&!ex;
+  const wt=stWait()&&CFG.open!==false,ex=!wt&&tmExp(),o=CFG.open!==false&&!ex&&!wt;
   $("#clH").textContent=ex?"⏰ সময় শেষ — রেজিস্ট্রেশন বন্ধ":"🔒 রেজিস্ট্রেশন বন্ধ আছে";
   $("#clP").textContent=ex?"রেজিস্ট্রেশনের নির্ধারিত সময় শেষ হয়ে গেছে।":"বর্তমানে নতুন রেজিস্ট্রেশন নেওয়া হচ্ছে না।";
-  $("#closedCard").classList.toggle("hide",o);$("#formView").classList.toggle("hide",!o);
-  $("#cdCard").classList.toggle("hide",!(o&&tmOn()));tickCd()}
+  $("#closedCard").classList.toggle("hide",o||wt);$("#formView").classList.toggle("hide",!o);
+  $("#cdCard").classList.toggle("hide",!(wt||o&&tmOn()));tickCd()}
 let LASTEX=null;
 function tickCd(){
-  if(!tmOn()){LASTEX=null;return}
-  const ex=tmExp();if(LASTEX!==null&&LASTEX!==ex){LASTEX=ex;applyOpen();return}LASTEX=ex;
+  if(!tmOn()&&!stOn()){LASTEX=null;return}
+  const st=(stWait()?"w":"")+(tmExp()?"e":"");if(LASTEX!==null&&LASTEX!==st){LASTEX=st;applyOpen();return}LASTEX=st;
   if($("#cdCard").classList.contains("hide"))return;
-  let s=Math.max(0,Math.floor((CFG.tm.end-Date.now())/1000));const d=Math.floor(s/86400);s-=d*86400;const hh=Math.floor(s/3600);s-=hh*3600;const m=Math.floor(s/60);s-=m*60;
+  const w=stWait(),to=w?CFG.tm.start:CFG.tm.end;
+  let s=Math.max(0,Math.floor((to-Date.now())/1000));const d=Math.floor(s/86400);s-=d*86400;const hh=Math.floor(s/3600);s-=hh*3600;const m=Math.floor(s/60);s-=m*60;
   const z=v=>String(v).padStart(2,"0");setFl("#cdD",z(d));setFl("#cdH",z(hh));setFl("#cdM",z(m));setFl("#cdS",z(s));
-  $("#cdE").textContent="Ends: "+new Date(CFG.tm.end).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"});
-  $("#cdCard").classList.toggle("urg",CFG.tm.end-Date.now()<864e5)}
+  $("#cdCard h2").textContent=w?"🚀 রেজিস্ট্রেশন শুরু হতে বাকি":"⏳ Registration ends in";
+  $("#cdE").textContent=(w?"Starts: ":"Ends: ")+new Date(to).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"});
+  $("#cdCard").classList.toggle("urg",!w&&to-Date.now()<864e5)}
 setInterval(tickCd,1000);
 function pays(){if(!Array.isArray(CFG.pays)){CFG.pays=CFG.note?[{m:"",n:CFG.note}]:[];CFG.note="";saveCfg()}if(CFG.pays.some(oldPay)){CFG.pays=CFG.pays.filter(p=>!oldPay(p));saveCfg()}return CFG.pays}
 function oldPay(p){return !p.name&&String(p.n).replace(/\D/g,"")==="01516571"+"152"}
 function payText(sep){return pays().map(p=>(p.name?p.name+" · ":"")+(p.m?p.m+": ":"")+p.n).join(sep||"\n")}
 function paysUI(){const l=$("#payList");l.textContent="";pays().forEach((p,i)=>{const d=h("div","pi"),x=h("button","","✕");x.setAttribute("aria-label","মুছুন");x.onclick=()=>{logS("পেমেন্ট নম্বর মুছে ফেলা: "+(p.m?p.m+" ":"")+p.n);CFG.pays.splice(i,1);saveCfg();initForm();paysUI();toast("মুছে ফেলা হয়েছে")};d.append(h("b","",p.m||"📲"),h("span","",(p.name?p.name+" · ":"")+p.n),x);l.appendChild(d)})}
 $("#payAdd").onclick=()=>{const n=$("#payN").value.trim();if(!n){toast("নম্বর লিখুন");return}pays().push({m:$("#payM").value,n});logS("পেমেন্ট নম্বর যোগ: "+($("#payM").value?$("#payM").value+" ":"")+n);saveCfg();$("#payN").value="";initForm();paysUI();toast("যোগ হয়েছে ✓")};
-function mkDg(c){const d=h("i","dg"),t=h("div","ft"),a=h("div","fa"),b=h("div","fb");a.appendChild(h("b","",c));b.appendChild(h("b","",c));t.append(a,b);d.appendChild(t);d.dataset.v=c;return d}
+function mkDg(c){const d=h("i","sf");["u","l","fu","fl"].forEach(k=>{const p=h("i",k);p.appendChild(h("b","",c));d.appendChild(p)});d.dataset.v=c;return d}
 function setFl(id,str){const el=$(id);if(el.children.length!==str.length){el.textContent="";[...str].forEach(c=>el.appendChild(mkDg(c)));return}
-  [...str].forEach((c,i)=>{const d=el.children[i];if(d.dataset.v===c)return;d.dataset.v=c;const t=d.firstChild,fa=t.querySelector(".fa b"),fb=t.querySelector(".fb b");
-    if(d.classList.contains("go")){t.style.transition="none";d.classList.remove("go");fa.textContent=fb.textContent;void t.offsetWidth;t.style.transition=""}
-    fb.textContent=c;void t.offsetWidth;d.classList.add("go");clearTimeout(d._t);d._t=setTimeout(()=>{t.style.transition="none";d.classList.remove("go");fa.textContent=c;void t.offsetWidth;t.style.transition=""},640)})}
+  [...str].forEach((c,i)=>{const d=el.children[i],o=d.dataset.v;if(o===c)return;d.dataset.v=c;const q=[...d.children].map(p=>p.firstChild),put=a=>a.forEach((v,j)=>q[j].textContent=v);
+    d.classList.remove("go");put([c,o,o,c]);void d.offsetWidth;d.classList.add("go");clearTimeout(d._t);d._t=setTimeout(()=>{d.classList.remove("go");put([c,c,c,c])},640)})}
 function dueList(){return DB.filter(r=>dueOf(r)>0)}
 function dueNotice(force){
   if(!force&&(!tmOn()||CFG.tmLast===dayKey()))return;
@@ -1415,7 +1421,18 @@ function dueNotice(force){
   hd.append(h("span","",""),h("b","","🔔 "+bn(L.length)+" জনের টাকা বাকি · মোট ৳"+bn(L.reduce((t,r)=>t+dueOf(r),0))),x);hd.firstChild.textContent="⚠️";
   const ls=h("div","dl");L.forEach(r=>{const d=h("div");d.append(h("span","",r.name+" ("+r.id+")"),h("span","","৳"+bn(dueOf(r))));ls.appendChild(d)});
   n.append(hd,ls);document.body.appendChild(n)}
+function stUI(){
+  if(!$("#stBox"))return;
+  chips($("#stBox"),[{v:1,l:"✓ চালু",c:"ok"},{v:0,l:"✗ বন্ধ",c:"no"}],()=>stOn()?1:0,v=>{
+    CFG.tm=CFG.tm||{on:false,end:0};
+    if(v===1){if(!(CFG.tm.start>Date.now())){const d=new Date();d.setDate(d.getDate()+1);d.setHours(10,0,0,0);CFG.tm.start=d.getTime()}CFG.tm.sOn=true}else CFG.tm.sOn=false;
+    logS("রেজিস্ট্রেশন শুরুর টাইমার "+(v===1?"চালু (শুরু: "+new Date(CFG.tm.start).toLocaleString("en-GB")+")":"বন্ধ"));saveCfg();LASTEX=null;applyOpen();setTimeout(stUI,0)});
+  const i=$("#stStart"),t0=CFG.tm&&CFG.tm.start;if(document.activeElement!==i)i.value=t0?toLocalInp(t0):"";
+  i.onchange=()=>{const t=new Date(i.value).getTime();if(!t)return;CFG.tm=CFG.tm||{on:false,end:0};CFG.tm.start=t;logS("রেজিস্ট্রেশন শুরুর সময়: "+new Date(t).toLocaleString("en-GB"));saveCfg();LASTEX=null;applyOpen();stUI();toast("শুরুর সময় সেভ হয়েছে ✓")};
+  $("#stInfo").textContent=!t0?"কোনো শুরুর সময় সেট করা নেই।":new Date(t0).toLocaleString("bn-BD",{dateStyle:"long",timeStyle:"short"})+(stOn()?(stWait()?" থেকে রেজিস্ট্রেশন শুরু হবে।":" থেকে শুরু হয়ে গেছে।"):" (টাইমার বন্ধ)")+(stOn()&&tmOn()&&CFG.tm.end<=t0?" ⚠️ শেষ সময়টি শুরুর আগে, ঠিক করুন।":"");
+}
 function tmUI(){
+  stUI();
   chips($("#tmBox"),[{v:1,l:"✓ চালু",c:"ok"},{v:0,l:"✗ বন্ধ",c:"no"}],()=>tmOn()?1:0,v=>{
     CFG.tm=CFG.tm||{on:false,end:0};
     if(v===1){if(!(CFG.tm.end>Date.now())){const d=new Date();d.setDate(d.getDate()+7);d.setHours(23,59,0,0);CFG.tm.end=d.getTime()}CFG.tm.on=true;CFG.tmLast=""}else CFG.tm.on=false;
@@ -2364,6 +2381,19 @@ $("#chgPass").onclick=()=>{const v=$("#newPass").value;if(v.length<8){toast("ক
 #rfView img{display:block;width:100%;border-radius:10px}
 #rfView button{width:100%;margin-top:10px;padding:15px;border-radius:14px;border:2px solid #d4af37;font:700 16px "Hind Siliguri","Noto Sans Bengali",sans-serif;cursor:pointer;background:linear-gradient(135deg,#1f6fe5,#0d47a8);color:#fff}
 #rfView button.rfx{display:block;width:44px;height:44px;margin:0 0 8px auto;padding:0;border-radius:50%;background:transparent}
+</style>
+<style>
+html body #cdCard{background:linear-gradient(160deg,#0a2463,#0d47a8 60%,#1f6fe5)!important;border:2px solid #d4af37!important}
+html body #cdCard h2{color:#ffe9a3!important}html body #cdCard small,html body #cdCard .cdg span{color:#fff!important}
+html body #cdCard.urg{background:linear-gradient(160deg,#7f1010,#c62828)!important}
+html body #cdCard .sf{position:relative;display:block;width:clamp(24px,7.6vw,36px);height:56px;perspective:300px;font-style:normal;filter:drop-shadow(0 5px 6px rgba(0,0,0,.35))}
+.sf>i{position:absolute;left:0;top:0;width:100%;height:28px;overflow:hidden;background:#fff;border-radius:8px 8px 0 0;font-style:normal;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.sf>.l,.sf>.fl{top:28px;border-radius:0 0 8px 8px;background:#eef4ff;border-top:1px solid #d4af37;box-sizing:border-box}
+html body #cdCard .sf b{display:block;height:56px;font:400 38px/56px "Anton","Bebas Neue",sans-serif!important;text-align:center;color:#0a2463!important}
+html body #cdCard .sf>.l b,html body #cdCard .sf>.fl b{margin-top:-29px}
+.sf>.fu{transform-origin:bottom}.sf>.fl{transform-origin:top;transform:rotateX(90deg)}
+.sf.go>.fu{animation:sfu .3s ease-in forwards}.sf.go>.fl{animation:sfl .3s .3s ease-out forwards}
+@keyframes sfu{to{transform:rotateX(-90deg)}}@keyframes sfl{to{transform:rotateX(0)}}
 </style>
 </body>
 </html>
