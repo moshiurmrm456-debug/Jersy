@@ -1969,11 +1969,16 @@ async function rfDraw(r){
   frame(14,BL,8);frame(26,GD,3);
   x.fillStyle=GD;[[14,14,1,1],[W-14,14,-1,1],[14,H-14,1,-1],[W-14,H-14,-1,-1]].forEach(a=>{x.fillRect(a[0],a[1],a[2]*46,a[3]*9);x.fillRect(a[0],a[1],a[2]*9,a[3]*46)});
   x.strokeStyle=GD;x.lineWidth=2.5;[[34,34,1,1],[W-34,34,-1,1],[34,H-34,1,-1],[W-34,H-34,-1,-1]].forEach(a=>{x.beginPath();x.moveTo(a[0]+a[2]*30,a[1]);x.lineTo(a[0],a[1]);x.lineTo(a[0],a[1]+a[3]*30);x.stroke()});
-  x.save();x.translate(775,H-132);x.rotate(-10*Math.PI/180);x.globalAlpha=.8;
-  const ink="#0d47a8",nm=String(team).toUpperCase();x.strokeStyle=ink;
-  x.lineWidth=4;x.strokeRect(-112,-34,224,68);x.lineWidth=1.2;x.strokeRect(-106,-28,212,56);
-  let fs=22;do{x.font="800 "+fs+"px "+EN}while(x.measureText(nm).width>196&&--fs>9);
-  T(nm,0,-8,fs,ink,800,"center",196,EN);T("★ AUTHORISED ★",0,15,12,ink,600,"center",196,EN);
+  x.save();x.translate(775,H-134);x.rotate(-9*Math.PI/180);x.globalAlpha=.9;
+  const ink="#0a2463",nm=String(team).toUpperCase(),ls=v=>{if("letterSpacing" in x)x.letterSpacing=v};
+  box(-116,-37,232,74,"rgba(231,239,253,.55)",null,10);
+  const ln=(m,col,lw,rad)=>{path(-116+m,-37+m,232-m*2,74-m*2,rad);x.strokeStyle=col;x.lineWidth=lw;x.stroke()};
+  ln(0,ink,4,10);ln(5,GD,2,7);ln(9,"#0d47a8",.8,5);
+  ls("1px");let fs=21;do{x.font="800 "+fs+"px "+EN}while(x.measureText(nm).width>192&&--fs>9);
+  T(nm,0,-11,fs,ink,800,"center",192,EN);
+  x.fillStyle=GD;x.fillRect(-80,5,160,1.5);
+  ls("2.5px");T("AUTHORISED",0,18,11,"#0d47a8",800,"center",130,EN);ls("0px");
+  T("★",-80,18,12,GD,800,"center",14,EN);T("★",80,18,12,GD,800,"center",14,EN);
   x.restore();
   return c;
 }
