@@ -1367,10 +1367,11 @@ function oldPay(p){return !p.name&&String(p.n).replace(/\D/g,"")==="01516571"+"1
 function payText(sep){return pays().map(p=>(p.name?p.name+" · ":"")+(p.m?p.m+": ":"")+p.n).join(sep||"\n")}
 function paysUI(){const l=$("#payList");l.textContent="";pays().forEach((p,i)=>{const d=h("div","pi"),x=h("button","","✕");x.setAttribute("aria-label","মুছুন");x.onclick=()=>{logS("পেমেন্ট নম্বর মুছে ফেলা: "+(p.m?p.m+" ":"")+p.n);CFG.pays.splice(i,1);saveCfg();initForm();paysUI();toast("মুছে ফেলা হয়েছে")};d.append(h("b","",p.m||"📲"),h("span","",(p.name?p.name+" · ":"")+p.n),x);l.appendChild(d)})}
 $("#payAdd").onclick=()=>{const n=$("#payN").value.trim();if(!n){toast("নম্বর লিখুন");return}pays().push({m:$("#payM").value,n});logS("পেমেন্ট নম্বর যোগ: "+($("#payM").value?$("#payM").value+" ":"")+n);saveCfg();$("#payN").value="";initForm();paysUI();toast("যোগ হয়েছে ✓")};
-function mkDg(c){const d=h("i","sf");["u","l","fu","fl"].forEach(k=>{const p=h("i",k);p.appendChild(h("b","",c));d.appendChild(p)});d.dataset.v=c;return d}
+function mkDg(c){const d=h("i","od");d.appendChild(h("b","",c));d.dataset.v=c;return d}
 function setFl(id,str){const el=$(id);if(el.children.length!==str.length){el.textContent="";[...str].forEach(c=>el.appendChild(mkDg(c)));return}
-  [...str].forEach((c,i)=>{const d=el.children[i],o=d.dataset.v;if(o===c)return;d.dataset.v=c;const q=[...d.children].map(p=>p.firstChild),put=a=>a.forEach((v,j)=>q[j].textContent=v);
-    d.classList.remove("go");put([c,o,o,c]);void d.offsetWidth;d.classList.add("go");clearTimeout(d._t);d._t=setTimeout(()=>{d.classList.remove("go");put([c,c,c,c])},640)})}
+  [...str].forEach((c,i)=>{const d=el.children[i];if(d.dataset.v===c)return;d.dataset.v=c;
+    while(d.children.length>1)d.firstChild.remove();
+    const o=d.firstChild,n=h("b","in",c);o.className="out";d.appendChild(n);clearTimeout(d._t);d._t=setTimeout(()=>{o.remove();n.className=""},500)})}
 function dueList(){return DB.filter(r=>dueOf(r)>0)}
 function dueNotice(force){
   if(!force&&(!tmOn()||CFG.tmLast===dayKey()))return;
@@ -2287,18 +2288,12 @@ html body #cdCard{background:linear-gradient(160deg,#0a2463,#0d47a8 60%,#1f6fe5)
 html body #cdCard h2{color:#ffe9a3!important}html body #cdCard small,html body #cdCard .cdg span{color:#fff!important}
 html body #cdCard.urg{background:linear-gradient(160deg,#7f1010,#c62828)!important}
 html body #cdCard .fl2{gap:4px}
-html body #cdCard .sf{--h:46px;position:relative;display:block;flex:none;width:clamp(25px,8vw,36px);height:var(--h);perspective:420px;font-style:normal;border-radius:8px;box-shadow:0 5px 8px rgba(0,0,0,.35)}
-@media(min-width:380px){html body #cdCard .sf{--h:54px}}
-.sf>i{position:absolute;left:0;top:0;width:100%;height:calc(var(--h) / 2);overflow:hidden;background:#fff;border-radius:8px 8px 0 0;font-style:normal;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.sf>.l,.sf>.fl{top:calc(var(--h) / 2);border-radius:0 0 8px 8px;background:#eef4ff}
-.sf::after{content:"";position:absolute;left:0;right:0;top:calc(var(--h) / 2);height:1px;background:rgba(10,36,99,.14);z-index:3}
-html body #cdCard .sf b{display:block;height:var(--h);margin:0;padding:0;font:400 clamp(23px,7.2vw,32px)/var(--h) "Anton","Bebas Neue",sans-serif!important;letter-spacing:0;text-align:center;color:#0a2463!important}
-html body #cdCard .sf>.l b,html body #cdCard .sf>.fl b{margin-top:calc(var(--h) / -2)}
-.sf>.fu{transform-origin:50% 100%}.sf>.fl{transform-origin:50% 0;transform:rotateX(90deg);visibility:hidden}
-html body #cdCard .sf.go>.fu{animation:sfu .22s cubic-bezier(.55,0,1,.6) forwards!important}
-html body #cdCard .sf.go>.fl{animation:sfl .4s linear .22s forwards!important}
-@keyframes sfu{from{transform:rotateX(0);filter:brightness(1)}to{transform:rotateX(-90deg);filter:brightness(.65);visibility:hidden}}
-@keyframes sfl{0%{visibility:visible;transform:rotateX(90deg);filter:brightness(.65);animation-timing-function:cubic-bezier(.34,1.56,.64,1)}50%{transform:rotateX(0);filter:brightness(1);animation-timing-function:ease-out}68%{transform:rotateX(38deg);animation-timing-function:ease-in}84%{transform:rotateX(0);animation-timing-function:ease-out}92%{transform:rotateX(14deg);animation-timing-function:ease-in}100%{visibility:visible;transform:rotateX(0)}}
+html body #cdCard .od{position:relative;display:block;flex:none;overflow:hidden;width:clamp(25px,8vw,36px);height:clamp(44px,13vw,54px);font-style:normal;background:linear-gradient(180deg,#fff,#eaf1ff);border:1.5px solid #d4af37;border-radius:9px;box-sizing:border-box;box-shadow:0 5px 8px rgba(0,0,0,.3)}
+html body #cdCard .od b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0!important;padding:0!important;font:400 clamp(23px,7.2vw,32px)/1 "Anton","Bebas Neue",sans-serif!important;letter-spacing:0;color:#0a2463!important}
+html body #cdCard .od b.out{animation:odOut .45s cubic-bezier(.4,0,.2,1) forwards!important}
+html body #cdCard .od b.in{animation:odIn .45s ease-out both!important}
+@keyframes odOut{from{transform:translateY(0);opacity:1}to{transform:translateY(-100%);opacity:0}}
+@keyframes odIn{0%{transform:translateY(100%);opacity:0}60%{transform:translateY(-8%);opacity:1}80%{transform:translateY(3%)}100%{transform:translateY(0);opacity:1}}
 </style>
 </body>
 </html>
