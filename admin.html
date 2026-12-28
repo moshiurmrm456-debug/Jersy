@@ -2233,16 +2233,26 @@ function write(ops){for(let i=0;i<ops.length;i+=200){const b=writeBatch(fs);ops.
 /* settings: everyone reads */
 const local={save,saveTx,saveCfg};
 function applyCfg(){local.saveCfg();initForm();bannerUI();applyOpen();J3.dirty=true;if(ready)render()}
-let gotCfg=false;
-function takeCfg(d){SENT.cfg=S_(d);Object.assign(CFG,d);LASTEX=null;applyCfg()}
-function watch(ref,fn){onSnapshot(ref,{includeMetadataChanges:true},fn,e=>{console.error(e);setTimeout(()=>watch(ref,fn),5000)})}
-watch(D("public","cfg"),s=>{if(s.metadata.hasPendingWrites)return;if(!s.metadata.fromCache)gotCfg=true;if(s.exists()&&S_(s.data())!==SENT.cfg)takeCfg(s.data())});
+let gotCfg=false,pending=0;
+const SYNC_KEYS=["full","half","pays","open","team","batch","tm"],cfgPick=d=>{const c={};SYNC_KEYS.forEach(k=>{if(d[k]!==undefined)c[k]=d[k]});return c};
+const sig=d=>JSON.stringify(cfgPick(d),(k,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(n=>[n,v[n]])):v);
+const bc="BroadcastChannel"in window?new BroadcastChannel("jersey_cfg_sync"):null,tell=c=>{if(bc)bc.postMessage(J(c))};
+function takeCfg(d){if(!d||sig(d)===SENT.cfg)return;SENT.cfg=sig(d);Object.assign(CFG,cfgPick(d));LASTEX=null;applyCfg();tickCd()}
+if(bc)bc.onmessage=e=>takeCfg(e.data);
+window.addEventListener("storage",e=>{if(e.key!==CKEY||!e.newValue)return;try{takeCfg(JSON.parse(e.newValue))}catch(x){console.error(x)}});
+function watch(ref,fn){onSnapshot(ref,{includeMetadataChanges:true},fn,e=>{console.error(e);setTimeout(()=>watch(ref,fn),1500)})}
+watch(D("public","cfg"),s=>{if(s.metadata.hasPendingWrites)return;if(!s.metadata.fromCache)gotCfg=true;if(s.exists())takeCfg(s.data())});
 IMG.forEach(k=>watch(D("public",k),s=>{if(!s.exists()||s.metadata.hasPendingWrites)return;const v=s.data().v;if(k in SENT&&v===SENT[k])return;SENT[k]=v;if(v)CFG[k]=v;else delete CFG[k];applyCfg()}));
-function freshCfg(){if(document.visibilityState==="visible")getDocFromServer(D("public","cfg")).then(s=>{gotCfg=true;if(s.exists()&&S_(s.data())!==SENT.cfg)takeCfg(s.data())}).catch(()=>{})}
-["visibilitychange","online","pageshow"].forEach(n=>(n==="visibilitychange"?document:window).addEventListener(n,freshCfg));
-function pushCfg(){const c={};["full","half","pays","open","team","batch","tm"].forEach(k=>{if(CFG[k]!==undefined)c[k]=CFG[k]});
-  const j=S_(c);if(j!==SENT.cfg){const prev=SENT.cfg;SENT.cfg=j;const slow=setTimeout(()=>toast("⏳ এখনো সার্ভারে পৌঁছায়নি, ইন্টারনেট দেখুন"),6000);
-    setDoc(D("public","cfg"),J(c)).then(()=>{clearTimeout(slow);toast("✓ অনলাইনে সেভ হয়েছে")}).catch(e=>{clearTimeout(slow);console.error(e);if(SENT.cfg===j)SENT.cfg=prev;toast("✗ অনলাইনে সেভ হয়নি ("+(e.code||"error")+")")})}
+let fetching=false;
+function freshCfg(){if(document.visibilityState!=="visible"||fetching||pending)return;fetching=true;
+  getDocFromServer(D("public","cfg")).then(s=>{gotCfg=true;if(s.exists()&&!pending)takeCfg(s.data())}).catch(()=>{}).finally(()=>{fetching=false})}
+document.addEventListener("visibilitychange",freshCfg);["online","pageshow","focus"].forEach(n=>window.addEventListener(n,freshCfg));
+setInterval(freshCfg,10000);
+function pushCfg(){const c=cfgPick(CFG),j=sig(c);
+  if(j!==SENT.cfg){const prev=SENT.cfg;SENT.cfg=j;pending++;tell(c);let done=false;
+    setTimeout(()=>{if(!done)toast(navigator.onLine?"⏳ সেভ হচ্ছে…":"⚠️ ইন্টারনেট নেই, অনলাইনে এখনো সেভ হয়নি")},0);
+    const slow=setTimeout(()=>toast("⚠️ এখনো সার্ভারে পৌঁছায়নি, ইন্টারনেট দেখুন"),4000),end=()=>{done=true;clearTimeout(slow);pending--};
+    setDoc(D("public","cfg"),J(c)).then(()=>{end();toast("✓ অনলাইনে সেভ হয়েছে")}).catch(e=>{end();console.error(e);if(SENT.cfg===j){SENT.cfg=prev;if(prev)tell(JSON.parse(prev))}toast("✗ অনলাইনে সেভ হয়নি ("+(e.code||"error")+")")})}
   IMG.forEach(k=>{const v=CFG[k]||"";if(v!==(SENT[k]||"")){SENT[k]=v;setDoc(D("public",k),{v}).catch(fail)}})}
 saveCfg=()=>{local.saveCfg();if(ready||auth.currentUser?.uid===ADMIN){if(ready||gotCfg)pushCfg();else setTimeout(()=>toast("✗ সার্ভারে সংযোগ হয়নি, অনলাইনে সেভ হয়নি। আবার চেষ্টা করুন"),300)}};
 /* registrations: only changed records are written */
